@@ -23,6 +23,7 @@ Claude Code(Anthropic の、コードを書く AI エージェント)の設定�
 | 機能 | ファイル |
 |---|---|
 | フォルダごとの削除や `git reset --hard` などを止める | [block_irreversible_operations.py](claude/hooks/block_irreversible_operations.py) |
+| Claude Code の設定ファイルの書き換えは、止めずに利用者に確かめる | [block_irreversible_operations.py](claude/hooks/block_irreversible_operations.py) |
 | 削除するときは、ゴミ箱に入れさせる | [CLAUDE.md](claude/rules/CLAUDE.md) |
 | リモートの履歴を消す push(強制 push・マージしていないブランチの削除など)を止める | [block_history_erasing_push.py](claude/hooks/block_history_erasing_push.py) |
 
