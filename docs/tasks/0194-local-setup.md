@@ -5,12 +5,12 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 「ローカルの git に適用する」が何を指すかの答え [0194-local-setup SE](#local_56a93655-3bee-4178-bc83-40778ef4d80a)
-- [/] 1. やり方を決める(完了条件: 利用者が、規則を効かせたい場面と、答えで済むかリポジトリの変更が要るかに合意する)
+- 利用者待ち: LogiFee で agent-config を効かせたいのが利用者だけか、ほかの LogiFee の開発者もかの答え [0194-local-setup SE](#local_56a93655-3bee-4178-bc83-40778ef4d80a)
+- [/] 1. やり方を決める(完了条件: 利用者が、LogiFee に agent-config を効かせるやり方と、どのリポジトリを変えるかに合意する)
 
 ## ゴール
 
-利用者が、自分の PC のリポジトリで作業するとき、agent-config と reo-config の規則が効くようにするやり方が分かる。
+利用者が、LogiFee で作業するとき、agent-config の規則が今の版で1つだけ効くようにするやり方が分かる。
 
 範囲外: 未定
 
@@ -20,7 +20,8 @@ PC: Reo-Desktop
 
 ### 決まっていない問い
 
-- 「ローカルの git に適用する」は、どの場面で規則を効かせたいことか。reo-config は、利用者にだけ寄与する設定・規則・skill と、それを PC に置くインストーラを持つ非公開のリポジトリ(`C:\Users\Reo\dev\projects\reo-config`)と読んだ。
+- LogiFee で agent-config を効かせたいのは、利用者だけか、ほかの LogiFee の開発者もか。
+- 分かった事実: この PC には agent-config のプラグインがユーザーの範囲で入っていて、LogiFee でも効く。LogiFee には、廃止した `copy_into_repo.py` で写した前の版の写し(`.claude/agent-config/manifest.json` に並ぶ 17 ファイル)が残り、プラグインと両方が効く。
 
 ## 設計
 
