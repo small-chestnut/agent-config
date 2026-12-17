@@ -45,10 +45,7 @@ DENY = (
     "Bash(terraform destroy*)",
     "Bash(trash-empty*)",
     "Bash(trash-rm*)",
-    "Edit(~/.claude/settings.json)",
     "Edit(~/.claude/CLAUDE.md)",
-    "Edit(**/.claude/settings.json)",
-    "Edit(**/.claude/settings.local.json)",
     "PowerShell(Remove-Item -Recurse*)",
     "PowerShell(Remove-Item * -Recurse*)",
     "PowerShell(rm -Recurse*)",
@@ -73,8 +70,16 @@ ASK = (
     "PowerShell(git restore *)",
 )
 
+# 設定ファイルを書く聞く規則。Claude Code の設定(許可の規則・フックなど)を変える操作。(ADR 0195-1)
+ASK_SETTINGS = (
+    "Edit(~/.claude/settings.json)",
+    "Edit(**/.claude/settings.json)",
+    "Edit(**/.claude/settings.local.json)",
+)
+
 DENY_REASON = "取り返しのつかない操作なので止めた(当たった規則: {rule})。消すなら `trash` を使う。それでも要る操作なら、利用者に、自分で実行してもらう。"
 ASK_REASON = "元に戻せないことがある操作なので、利用者に確かめる(当たった規則: {rule})。"
+ASK_SETTINGS_REASON = "Claude Code の設定(許可の規則・フックなど)を変える操作なので、利用者に確かめる(当たった規則: {rule})。"
 
 
 def command_pattern(spec: str) -> re.Pattern:
@@ -124,6 +129,9 @@ def judge(tool: str, tool_input: dict) -> tuple[str, str] | None:
     rule = hits(ASK, tool, tool_input)
     if rule:
         return "ask", ASK_REASON.format(rule=rule)
+    rule = hits(ASK_SETTINGS, tool, tool_input)
+    if rule:
+        return "ask", ASK_SETTINGS_REASON.format(rule=rule)
     return None
 
 

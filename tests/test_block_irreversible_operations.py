@@ -37,8 +37,6 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
             ("Bash", {"command": "git push origin main --force"}),
             ("PowerShell", {"command": "Remove-Item -Recurse x"}),
             ("PowerShell", {"command": "git clean -fd"}),
-            ("Edit", {"file_path": "/work/repo/.claude/settings.json"}),
-            ("Write", {"file_path": "C:\\work\\repo\\.claude\\settings.local.json"}),
             ("Edit", {"file_path": str(Path.home() / ".claude" / "CLAUDE.md")}),
         ]
         for tool, tool_input in cases:
@@ -58,6 +56,20 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
         self.assertEqual(found["permissionDecisionReason"],
                          "元に戻せないことがある操作なので、利用者に確かめる(当たった規則: Bash(git restore *))。")
         self.assertEqual(decision("PowerShell", {"command": "git push --force-with-lease"}), "ask")
+
+    def test_設定ファイルを書くときは聞く(self):
+        reason = "Claude Code の設定(許可の規則・フックなど)を変える操作なので、利用者に確かめる(当たった規則: {rule})。"
+        cases = [
+            ("Edit", {"file_path": "/work/repo/.claude/settings.json"}, "Edit(**/.claude/settings.json)"),
+            ("Write", {"file_path": "C:\\work\\repo\\.claude\\settings.local.json"}, "Edit(**/.claude/settings.local.json)"),
+            ("MultiEdit", {"file_path": str(Path.home() / ".claude" / "settings.json")}, "Edit(~/.claude/settings.json)"),
+            ("NotebookEdit", {"notebook_path": "/work/repo/.claude/settings.json"}, "Edit(**/.claude/settings.json)"),
+        ]
+        for tool, tool_input, rule in cases:
+            with self.subTest(tool=tool, tool_input=tool_input):
+                found = run(tool, tool_input)
+                self.assertEqual(found["permissionDecision"], "ask")
+                self.assertEqual(found["permissionDecisionReason"], reason.format(rule=rule))
 
     def test_止める規則と聞く規則の両方に当たれば止める(self):
         self.assertEqual(decision("Bash", {"command": "git restore x; rm -r y"}), "deny")
