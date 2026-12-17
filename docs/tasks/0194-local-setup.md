@@ -1,12 +1,12 @@
 # 0194-local-setup 自分の PC の git に agent-config と reo-config の規則を効かせる
 
-ステータス: ヒアリング中
+ステータス: 取りやめ
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
-- [/] 1. やり方を決める(完了条件: 利用者が、LogiFee に agent-config を効かせるやり方と、どのリポジトリを変えるかに合意する)
+- [x] 1. やり方を決める(完了条件: 利用者が、LogiFee に agent-config を効かせるやり方と、どのリポジトリを変えるかに合意する)
 
 ## ゴール
 
