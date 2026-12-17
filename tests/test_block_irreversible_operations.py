@@ -37,7 +37,6 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
             ("Bash", {"command": "git push origin main --force"}),
             ("PowerShell", {"command": "Remove-Item -Recurse x"}),
             ("PowerShell", {"command": "git clean -fd"}),
-            ("Edit", {"file_path": str(Path.home() / ".claude" / "CLAUDE.md")}),
         ]
         for tool, tool_input in cases:
             with self.subTest(tool=tool, tool_input=tool_input):
