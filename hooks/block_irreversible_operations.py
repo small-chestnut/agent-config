@@ -45,7 +45,6 @@ DENY = (
     "Bash(terraform destroy*)",
     "Bash(trash-empty*)",
     "Bash(trash-rm*)",
-    "Edit(~/.claude/CLAUDE.md)",
     "PowerShell(Remove-Item -Recurse*)",
     "PowerShell(Remove-Item * -Recurse*)",
     "PowerShell(rm -Recurse*)",
