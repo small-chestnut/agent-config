@@ -1,26 +1,47 @@
 # 0195-settings-deny Claude に .claude/settings.json を書き換えさせない規則の見直し
 
-ステータス: ヒアリング中
+ステータス: 設計中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 規則をどうするか(残す・確かめてから書かせる・外す)の答え [0195-settings-deny SE](#local_3a4b44f0-8d44-4c25-b67a-aeba5391bfb7)
-- [/] 1. やり方を決める(完了条件: 規則をどうするかを利用者が決め、要件に書いてある)
+- 利用者待ち: なし
+- [x] 1. やり方を決める(完了条件: 規則をどうするかを利用者が決め、要件に書いてある)
 
 ## ゴール
 
 Claude に `.claude/settings.json` を書き換えさせない deny の規則を、利用者の手間と安全の釣り合う形にする。
 
-範囲外: 未定
+範囲外: LogiFee などほかのリポジトリの `.claude/settings.json` に写して残っている止める規則を消すこと(そのリポジトリのタスク)。
 
 ## 要件
+
+### R1 Claude Code の設定ファイルの書き換えは、止めずに利用者に確かめる
+
+- 要件: プラグインのフックの規則 `Edit(**/.claude/settings.json)`・`Edit(**/.claude/settings.local.json)`・`Edit(~/.claude/settings.json)` を、止める規則から、利用者に確かめる規則にする。
+- 決定者: 利用者
+- なぜ: 止めたままだと、設定を書く要るたびに利用者が中身を手で置き換えることになり面倒。一方、無条件に書き換えさせるのはよくないので、確認を挟む。
+- 受け入れ条件 R1-1: 3つの規則のどれかに当たるファイルを Edit・Write・MultiEdit・NotebookEdit で書こうとすると、フックが `ask` を返す。
+- 受け入れ条件 R1-2: 確認の画面の理由に、Claude Code の設定を変える操作なので確かめることと、当たった規則が出る。
+
+### R2 グローバルの CLAUDE.md の書き換えは、止めたまま残す
+
+- 要件: `Edit(~/.claude/CLAUDE.md)` は、止める規則のまま残す。
+- 決定者: Claude
+- なぜ: 利用者が話題にしたのは settings の書き換えの手間で、CLAUDE.md は別の話。
+- 受け入れ条件 R2-1: `~/.claude/CLAUDE.md` を書こうとすると、フックが `deny` を返す。
+
+### R3 利用者の PC の設定に残る同じ止める規則を、利用者が消せる
+
+- 要件: 利用者の `~/.claude/settings.json` の deny にある R1 の3つの規則は、フックを直しても先に止めるので、利用者が消す手順を示す。Claude はこのファイルを書けないので、消すのは利用者。
+- 決定者: Claude
+- なぜ: 消さないと、R1 の手間が減らない。
+- 受け入れ条件 R3-1: 利用者が `~/.claude/settings.json` から3行を消し、`Edit(~/.claude/CLAUDE.md)` の行は残っている。
 
 ### 分けたタスク
 
 ### 決まっていない問い
 
-- Q1 プラグインのフック `block_irreversible_operations.py` の `Edit(**/.claude/settings.json)` などの規則を、止めたまま残すか、利用者に確かめてから書かせる(ask)か、外すか。
 
 ## 設計
 
