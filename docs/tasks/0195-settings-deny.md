@@ -1,6 +1,6 @@
 # 0195-settings-deny Claude に .claude/settings.json を書き換えさせない規則の見直し
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -91,3 +91,4 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 - [x] ADR 0195-1 の捨てた案 2「規則から外す: 許可の規則やフックが、利用者の知らないうちに書き換わりうる」は、事実と食い違う所がある。Claude Code は、フックが無くても、`.claude` の下の設定ファイルへの書き込みを、default と acceptEdits では確認し、auto では分類器が決め、bypassPermissions では通す(https://code.claude.com/docs/en/permission-modes の「Protected paths」)。知らないうちに書き換わりうるのは auto と bypassPermissions だけ。(CLAUDE.md の安全の原則に関わるので、修正を頼まず通知する)
 - [x] Nit: 受け入れ条件 R1-1 は NotebookEdit も挙げるが、テスト一覧の `test_設定ファイルを書くときは聞く` は Edit・Write・MultiEdit だけを試す。
   - 直した所: 利用者が、auto モードでは確認の画面の前に止まることがあると分かった上で、確認有りで進めると決めた。ADR 0195-1 の前提3・4・理由1と捨てた案2を直し、テスト一覧に NotebookEdit の例を足した。
+- 実装のレビュー: 指摘なし
