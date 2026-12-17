@@ -1,12 +1,14 @@
 # 0195-settings-deny Claude に .claude/settings.json を書き換えさせない規則の見直し
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 規則をどうするかを利用者が決め、要件に書いてある)
+- [ ] 2. 設定ファイルを書き換えるとき、止めずに確認の画面を出す(依存: 1)(完了条件: テスト一覧のテストが通り、既定のブランチにマージしてある)
+- [ ] 3. 利用者の PC の設定から、同じ止める規則を消してもらう(依存: 1)(完了条件: 受け入れ条件 R3-1 を手順 D4 のコマンドで確かめてある)
 
 ## ゴール
 
@@ -20,7 +22,7 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 
 - 要件: プラグインのフックの規則 `Edit(**/.claude/settings.json)`・`Edit(**/.claude/settings.local.json)`・`Edit(~/.claude/settings.json)` を、止める規則から、利用者に確かめる規則にする。
 - 決定者: 利用者
-- なぜ: 止めたままだと、設定を書く要るたびに利用者が中身を手で置き換えることになり面倒。一方、無条件に書き換えさせるのはよくないので、確認を挟む。
+- なぜ: 止めたままだと、設定を書く必要があるたびに利用者が中身を手で置き換えることになり面倒。一方、無条件に書き換えさせるのはよくないので、確認を挟む。
 - 受け入れ条件 R1-1: 3つの規則のどれかに当たるファイルを Edit・Write・MultiEdit・NotebookEdit で書こうとすると、フックが `ask` を返す。
 - 受け入れ条件 R1-2: 確認の画面の理由に、Claude Code の設定を変える操作なので確かめることと、当たった規則が出る。
 
@@ -47,14 +49,31 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 
 ### ADR
 
+- `docs/adr/0195-1-ask-before-editing-settings.md`(提案)。0190-4 の一部を置き換える。
+
 ### 置くファイルと名前・データ
 
+- D1 `claude/hooks/block_irreversible_operations.py`(R1・R2)
+  - `DENY`(21〜66行)から、`"Edit(~/.claude/settings.json)"`・`"Edit(**/.claude/settings.json)"`・`"Edit(**/.claude/settings.local.json)"` の3行を消す。`"Edit(~/.claude/CLAUDE.md)"` は残す(R2)。
+  - 3つの規則を、設定ファイルを書く聞く規則の組として新しく置き、コメントの末尾に `(ADR 0195-1)` を付ける。名前は PG が決める。
+  - その組に当たったときの理由は、次の一字一句(`{rule}` に当たった規則が入る)。今の `ASK_REASON` とは別の文にする(R1-2)。
+    `Claude Code の設定(許可の規則・フックなど)を変える操作なので、利用者に確かめる(当たった規則: {rule})。`
+  - `judge`(119〜127行)は、止める規則 → 今の聞く規則 → 設定ファイルの聞く規則の順に当て、最初に当たったもので返す。止める規則にも当たれば止める、は今のまま。
+- D2 `docs/specs/block_irreversible_operations.py.md`(R1・R2)は、この設計のコミットで直してある。
+- D3 `README.md` の「取り返しのつかない操作を止める」の表(22〜26行)の、`block_irreversible_operations.py` の行の下に、次の行を足す(R1)。
+  `| Claude Code の設定ファイルの書き換えは、止めずに利用者に確かめる | [block_irreversible_operations.py](claude/hooks/block_irreversible_operations.py) |`
+
 ### 手順
+
+- D4 利用者に、`~/.claude/settings.json` の `permissions.deny` から、`"Edit(~/.claude/settings.json)",`・`"Edit(**/.claude/settings.json)",`・`"Edit(**/.claude/settings.local.json)",` の3行を消してもらう(R3)。Claude はこのファイルを書けない(同じ規則で止まる)ので、PG は消す行を示して頼むだけにし、迂回しない。消す時期は、マージの前でも後でもよい(フックが直る前に消しても、フックが止める)。
+  - 消えたかを確かめるコマンド: `python -X utf8 -c "import json,pathlib;d=json.loads(pathlib.Path.home().joinpath('.claude/settings.json').read_text(encoding='utf-8'));print([r for r in d['permissions']['deny'] if r.startswith('Edit(')])"` が、`['Edit(~/.claude/CLAUDE.md)']` だけを出す(JSON として読めることも同時に確かめる)。(R3-1)
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| 直す: `tests/test_block_irreversible_operations.py` の `test_止める例` から、`.claude/settings.json` と `.claude/settings.local.json` の2例を消す(`~/.claude/CLAUDE.md` の例は残す) | small | R2-1 |
+| 足す: 同じファイルに `test_設定ファイルを書くときは聞く`。Edit で `/work/repo/.claude/settings.json`、Write で `C:\work\repo\.claude\settings.local.json`、MultiEdit でホームの `.claude/settings.json` を書くと `ask` で、理由が D1 の文に当たった規則を入れたものに一致する | small | R1-1・R1-2 |
 
 ### サブタスクの前提
 
