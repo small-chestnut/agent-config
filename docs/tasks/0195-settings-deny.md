@@ -1,14 +1,14 @@
 # 0195-settings-deny Claude に .claude/settings.json を書き換えさせない規則の見直し
 
-ステータス: 利用者の操作待ち(設定の3行を消す)
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: `~/.claude/settings.json` の3行を消してもらう [settings-deny PG](#local_f5503976-ec71-4df7-a594-682c48b9444d)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 規則をどうするかを利用者が決め、要件に書いてある)
 - [/] 2. 設定ファイルを書き換えるとき、止めずに確認の画面を出す(依存: 1)(完了条件: テスト一覧のテストが通り、既定のブランチにマージしてある)
-- [/] 3. 利用者の PC の設定から、同じ止める規則を消してもらう(依存: 1)(完了条件: この PC で、手順 D4 の消えたかを確かめるコマンドが期待どおりの結果を出す)
+- [x] 3. 利用者の PC の設定から、同じ止める規則を消してもらう(依存: 1)(完了条件: この PC で、手順 D4 の消えたかを確かめるコマンドが期待どおりの結果を出す)
 
 ## ゴール
 
@@ -90,7 +90,7 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 - D3 `README.md` の表に設計の行を足した。
 - テスト(`tests/test_block_irreversible_operations.py`): `test_止める例` から2例を消し、`test_設定ファイルを書くときは聞く`(Edit・Write・MultiEdit・NotebookEdit)を足した。先に書いて4件の失敗を確かめてから実装した。
 - 実行した結果: `python -m unittest tests/test_block_irreversible_operations.py` は 7 件成功。`python -m unittest discover -s tests -p "*test_*.py"`(small と medium の全部)は 170 件成功。`python scripts/lint.py` は終了コード 0(クローン 0 件)。
-- D4(利用者が `~/.claude/settings.json` の3行を消す。サブタスク 3)は、まだ頼んでいない。実装レビューの後に頼む。
+- D4(サブタスク 3): 利用者が1行のコマンドを走らせた後、この PC で、消えたかを確かめるコマンドが `['Edit(~/.claude/CLAUDE.md)']` だけを出した(R3-1)。
 
 ## レビュー
 
