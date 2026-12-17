@@ -1,0 +1,9 @@
+[tool.ruff]
+target-version = "py314"
+extend-exclude = [".claude/worktrees"]
+
+[tool.ruff.lint]
+extend-select = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004"]

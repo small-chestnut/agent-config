@@ -1,0 +1,16 @@
+{
+  "name": "agent-config",
+  "owner": {
+    "name": "small-chestnut"
+  },
+  "plugins": [
+    {
+      "name": "agent-config",
+      "source": {
+        "source": "github",
+        "repo": "small-chestnut/agent-config",
+        "ref": "plugin"
+      }
+    }
+  ]
+}

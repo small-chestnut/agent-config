@@ -1,0 +1,70 @@
+name: test
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python scripts/setup_dev_env.py
+      - run: python scripts/lint.py
+      - run: python -m unittest discover -s tests -p "*test_*.py"
+
+  publish-plugin:
+    # main への push で、テストが通ったら、配るプラグインをブランチ plugin の根に置く(ADR 0190-6)。
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    # 続けて main に push しても、取り消さずに順に走らせる(push が fast-forward でなくなって失敗しないように)
+    concurrency:
+      group: publish-plugin
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: プラグインを作る
+        run: python scripts/build_plugin.py "$RUNNER_TEMP/out"
+      - name: ブランチ plugin の根に置き換えて push する
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+          work="$RUNNER_TEMP/plugin-branch"
+          if git ls-remote --exit-code --heads "$remote" plugin >/dev/null; then
+            git clone --quiet --branch plugin --single-branch "$remote" "$work"
+          else
+            git init --quiet --initial-branch plugin "$work"
+            git -C "$work" remote add origin "$remote"
+          fi
+          git -C "$work" ls-files -z | xargs -0 --no-run-if-empty git -C "$work" rm -q -f --
+          cp -a "$RUNNER_TEMP/out/plugin/." "$work/"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "プラグインの中身が前と同じなので、コミットしません。"
+            exit 0
+          fi
+          git commit --quiet -m "main の ${SOURCE_SHA} からプラグインを作る"
+          git push origin plugin
