@@ -1,6 +1,6 @@
 # 0195-settings-deny Claude に .claude/settings.json を書き換えさせない規則の見直し
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗

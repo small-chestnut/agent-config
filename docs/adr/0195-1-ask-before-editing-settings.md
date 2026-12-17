@@ -1,6 +1,6 @@
 # 0195-1 Claude Code の設定ファイルの書き換えは、止めずに利用者に確かめる
 
-状態: 提案
+状態: 採用
 日付: 2026-12-17
 対象: block_irreversible_operations.py
 置き換える: 0190-4 の、`Edit(~/.claude/settings.json)`・`Edit(**/.claude/settings.json)`・`Edit(**/.claude/settings.local.json)` を止める規則に置く所
