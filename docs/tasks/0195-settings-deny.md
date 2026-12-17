@@ -8,7 +8,7 @@ PC: Reo-Desktop
 - 利用者待ち: `~/.claude/settings.json` の3行を消してもらう [settings-deny PG](#local_f5503976-ec71-4df7-a594-682c48b9444d)
 - [x] 1. やり方を決める(完了条件: 規則をどうするかを利用者が決め、要件に書いてある)
 - [/] 2. 設定ファイルを書き換えるとき、止めずに確認の画面を出す(依存: 1)(完了条件: テスト一覧のテストが通り、既定のブランチにマージしてある)
-- [/] 3. 利用者の PC の設定から、同じ止める規則を消してもらう(依存: 1)(完了条件: 受け入れ条件 R3-1 を手順 D4 のコマンドで確かめてある)
+- [/] 3. 利用者の PC の設定から、同じ止める規則を消してもらう(依存: 1)(完了条件: この PC で、手順 D4 の消えたかを確かめるコマンドが期待どおりの結果を出す)
 
 ## ゴール
 
@@ -33,12 +33,13 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 - なぜ: 利用者が話題にしたのは settings の書き換えの手間で、CLAUDE.md は別の話。
 - 受け入れ条件 R2-1: `~/.claude/CLAUDE.md` を書こうとすると、フックが `deny` を返す。
 
-### R3 利用者の PC の設定に残る同じ止める規則を、利用者が消せる
+### R3 利用者の PC の設定に残る同じ止める規則を、利用者が1行のコマンドで消せる
 
-- 要件: 利用者の `~/.claude/settings.json` の deny にある R1 の3つの規則は、フックを直しても先に止めるので、利用者が消す手順を示す。Claude はこのファイルを書けないので、消すのは利用者。
-- 決定者: Claude
-- なぜ: 消さないと、R1 の手間が減らない。
-- 受け入れ条件 R3-1: 利用者が `~/.claude/settings.json` から3行を消し、`Edit(~/.claude/CLAUDE.md)` の行は残っている。
+- 要件: 利用者の `~/.claude/settings.json` の deny にある R1 の3つの規則は、フックを直しても先に止めるので、利用者が、どの PC でも、1行のコマンドを走らせるだけで消せるようにする。Claude はこのファイルを書けないので、走らせるのは利用者。
+- 決定者: 利用者
+- なぜ: 手で行を探して消すのは面倒で、旧 agent-config を入れていた PC がほかにもあり、一発で済ませたい。
+- 受け入れ条件 R3-1: コマンドを走らせると、3つの規則だけが消え、`Edit(~/.claude/CLAUDE.md)` とほかの設定は残り、元のファイルが `settings.json.bak` に残る。
+- 受け入れ条件 R3-2: 3つの規則が無い PC で走らせても、ファイルを変えない。
 
 ### 分けたタスク
 
@@ -65,8 +66,14 @@ Claude に `.claude/settings.json` を書き換えさせない deny の規則を
 
 ### 手順
 
-- D4 利用者に、`~/.claude/settings.json` の `permissions.deny` から、`"Edit(~/.claude/settings.json)",`・`"Edit(**/.claude/settings.json)",`・`"Edit(**/.claude/settings.local.json)",` の3行を消してもらう(R3)。Claude はこのファイルを書けない(同じ規則で止まる)ので、PG は消す行を示して頼むだけにし、迂回しない。消す時期は、マージの前でも後でもよい(フックが直る前に消しても、フックが止める)。
-  - 消えたかを確かめるコマンド: `python -X utf8 -c "import json,pathlib;d=json.loads(pathlib.Path.home().joinpath('.claude/settings.json').read_text(encoding='utf-8'));print([r for r in d['permissions']['deny'] if r.startswith('Edit(')])"` が、`['Edit(~/.claude/CLAUDE.md)']` だけを出す(JSON として読めることも同時に確かめる)。(R3-1)
+- D4 利用者が、各 PC の PowerShell で、次の1行を走らせる(R3)。SE が利用者に渡してある。Claude はこのファイルを書けない(同じ規則で止まる)ので、PG は走らせず、迂回しない。走らせる時期は、マージの前でも後でもよい(フックが直る前に消しても、フックが止める)。
+
+  ```powershell
+  python -X utf8 -c "import json,pathlib,shutil; p=pathlib.Path.home()/'.claude'/'settings.json'; d=json.loads(p.read_text(encoding='utf-8-sig')); r={'Edit(~/.claude/settings.json)','Edit(**/.claude/settings.json)','Edit(**/.claude/settings.local.json)'}; o=d.get('permissions',{}).get('deny',[]); n=[x for x in o if x not in r]; b=str(p)+'.bak'; n!=o and [shutil.copy(p,b), d['permissions'].__setitem__('deny',n), p.write_text(json.dumps(d,indent=2,ensure_ascii=False)+chr(10),encoding='utf-8')]; print(len(o)-len(n),'行を消した。'+('元のファイル: '+b if n!=o else '変更なし'))"
+  ```
+
+  - SE が、ホームのフォルダを試しのフォルダに向けて、この PC の設定の写しで走らせ、3行だけが消え、2回目は「0 行を消した。変更なし」になることを確かめてある(R3-1・R3-2)。
+  - PG は、利用者が走らせた後、この PC で、消えたかを確かめるコマンド `python -X utf8 -c "import json,pathlib;d=json.loads(pathlib.Path.home().joinpath('.claude/settings.json').read_text(encoding='utf-8'));print([r for r in d['permissions']['deny'] if r.startswith('Edit(')])"` が `['Edit(~/.claude/CLAUDE.md)']` だけを出すことを確かめる(R3-1)。
 
 ### テスト一覧
 
