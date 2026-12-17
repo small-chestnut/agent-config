@@ -1,0 +1,4 @@
+{
+  "name": "agent-config",
+  "description": "Claude Code(Anthropic の、コードを書く AI エージェント)の設定一式。安全・人が楽につかめる・AI が手戻りなく進む、の3つを大事にする。"
+}
