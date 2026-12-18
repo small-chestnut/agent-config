@@ -58,6 +58,15 @@ File Change Follower 0.3.2 の配布物(`~/.vscode/extensions/damianedwards.file
 2. 設定 `fileChangeFollower` が変わると、すぐ読み直す(`extension.js` の `onDidChangeConfiguration`)。
 3. 有効にするコマンドは `fileChangeFollower.enable`。
 
+### 調べたこと(R14-3〜R14-5 のため、2026-12-18)
+
+Claude Code の拡張機能 2.1.352(`extension.js`・`webview/index.js`)・File Change Follower 0.3.2(`out/changeFollower.js`)・VS Code の API の公式の資料を読んだ。この PC の VS Code は 1.151.0。
+
+4. File Change Follower は、`showTextDocument(document, { preview: false, preserveFocus: true })` で `viewColumn` を指定せずに開く(323行目)ので、会話のタブのあるグループに開いて会話を覆う。監視は文字列の glob の `createFileSystemWatcher('**/*')`(120行目)で、開いたフォルダの外は見ない。よって R14-3・R14-5 は File Change Follower の設定では満たせない。
+5. 拡張機能は、`createFileSystemWatcher(new RelativePattern(Uri.file(<絶対パス>), '**/*'))` で、開いたフォルダの外も監視できる(VS Code 1.64 以降)。`showTextDocument(doc, { viewColumn: ViewColumn.Beside, preserveFocus: true, preview: true })` で、会話のタブの隣のグループに、会話から注意を移さずに開ける。
+6. 会話のタブは、viewType が `claudeVSCodePanel` の webview(`Tab.input` は `TabInputWebview`。viewType は接頭辞付きで返ることがあるので末尾で比べる)。タブの名前は、セッションの名前(`--name` の custom-title、無ければ AI が付けた題など)で、25文字を超えると先頭の24文字に「…」が付き、同じ名前のタブには末尾に空白が足される。名前を変えると追従する。Claude Code の拡張機能は、今のタブのセッションの id を外に出さない(公開 API・コマンド・context key が無い)。
+7. よって、前に出ている会話のタブのチームは、タブの名前(末尾の空白と「…」を除く)を、`claude agents --json` の `name` と前方一致で照らして決められる。SE・PG・QA は同じタスク名で始まるので、チームは決まるが、役割は見分けられない。タスク名が24文字を超え、先頭の24文字がほかのタスクと同じときは、決められない。デスクトップアプリのセッションのタブの名前は、確かめていない。
+
 ### ADR
 
 - 0201-1 エディタに表示するチームは、チームの作業フォルダ(worktree)のパスで、File Change Follower が開くファイルを絞って選ぶ(提案)。
