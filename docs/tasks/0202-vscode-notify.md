@@ -74,14 +74,14 @@ VS Code で動かしていても、デスクトップアプリと同じように
 2. 前面のウィンドウが VS Code かは、`ctypes` で `user32.GetForegroundWindow`・`GetWindowThreadProcessId`・`kernel32.OpenProcess`(`PROCESS_QUERY_LIMITED_INFORMATION`)・`QueryFullProcessImageNameW` を呼び、実行ファイルの名前が `Code.exe`(大文字小文字を区別しない)かで決める。
 3. 通知は、`powershell.exe -NoProfile -NonInteractive -EncodedCommand <UTF-16LE の base64>` を、`creationflags=subprocess.CREATE_NO_WINDOW` の `subprocess.Popen` で出し、終わりを待たない。見出しと本文は `xml.sax.saxutils.escape` で XML の文字を逃がしてから、PowerShell の単一引用符の文字列に入れる(`'` は `''` にする)。
 4. 例外は、ADR 0142-2 のとおり、起きる例外が分かる所では絞り、通知を出す所(手順2・3)は全部の例外を捕まえて `logging.exception` で標準エラーに書き、終了コード 0 で終わる。
-5. 通知を出す PowerShell(`<見出し>`・`<本文>`・`<session_id>` を入れる。AppUserModelID は Windows PowerShell のもの):
+5. 通知を出す PowerShell(`<見出し>`・`<本文>`・`<session_id>` を入れる。AppUserModelID は VS Code の `Microsoft.VisualStudioCode` にし、通知の送り元を「Visual Studio Code」にする。デスクトップアプリの通知の送り元がそのアプリであるのと揃えるため。R2-1):
 
 ```powershell
 $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml('<toast activationType="protocol" launch="vscode://anthropic.claude-code/open?session=<session_id>"><visual><binding template="ToastGeneric"><text><見出し></text><text><本文></text></binding></visual></toast>')
-$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+$app = 'Microsoft.VisualStudioCode'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 ```
 
@@ -115,6 +115,7 @@ $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell
 - 直した所: 手順7を、マージの前に PG がフックを直に動かして通知の出方と押したときの動きを確かめる所(サブタスク3)と、マージの後のインストールの後に VS Code の会話の画面で3つの場面を確かめる所(サブタスク4)に分けた。
 - 2回目の問い(サブタスク3の確認中に、利用者が指摘): 通知の送り元の名前が「Windows PowerShell」と出る。設計の手順5が、PowerShell の AppUserModelID を使うと決めているため。利用者は「VS Code は PowerShell ではない」と言い、VS Code の通知なのに送り元が PowerShell なのを望まない。この PC では、VS Code は AppUserModelID `Microsoft.VisualStudioCode` で登録されている(`Get-StartApps`)。これを使えば、送り元が「Visual Studio Code」になると考えられる(PG が試しに1つ出して、利用者に見てもらっている最中)。AppUserModelID を決め直してほしい。
 
+- 2回目の問いで直した所: 手順5の AppUserModelID を、VS Code の `Microsoft.VisualStudioCode` にした。
 ## 実装
 
 - `claude/hooks/notify_user_in_vscode.py` を作り、`claude/hooks/hooks.json` に `Notification`(`permission_prompt`)・`PreToolUse`(`AskUserQuestion`)・`Stop` の3つを足し、`README.md` の機能の一覧に1行足した。
