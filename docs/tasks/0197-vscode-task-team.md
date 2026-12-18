@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code で、全部の役割を背景で始め、話すときに引き取る形にするか、夜中に回すタスクはデスクトップアプリで動かすか、の答え [0197-vscode-task-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: VS Code で、全部の役割をバックグラウンドで始め、話すときに引き取る形にするか、夜中に回すタスクはデスクトップアプリで動かすか、の答え [0197-vscode-task-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [x] 1. やり方を決める(完了条件: 利用者が、要件を読んで設計に進めると言う)
 - [x] 2. VS Code で、PL が始めたセッションに会話の画面で話せるかを試す(完了条件: 試した結果が設計の節にある)
 
@@ -112,7 +112,7 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 この PC(Claude Code 2.1.325・VS Code の拡張機能 Claude Code 2.1.352)で、2026-12-18 に試した。
 
 1. `claude --bg --name 0197-probe "<文>"` で始めたセッションは、VS Code の Claude Code の Sessions の一覧に、デスクトップアプリのセッションと並んで出て、押すと前の会話が見える。
-2. 背景で動いている間は、会話の画面から送ると「That session is running in the background」と断られる。
+2. バックグラウンドで動いている間は、会話の画面から送ると「That session is running in the background」と断られる。
 3. `claude stop <id>` で止めた後に、会話の画面で「Try again」を押して送ると、会話の画面がそのセッションを引き取り、返事が来る。
 4. 会話の画面が引き取ったセッションは `ListAgents` に出て、デスクトップアプリのセッションと `SendMessage` で行きも帰りも届く。
 5. `code --open-url "vscode://anthropic.claude-code/open?prompt=<URL エンコードした文>"` で、VS Code に新しい会話のタブが開き、入力欄に文が入る。利用者が送ると、そのセッションが始まり、`SendMessage` でデスクトップアプリのセッションに届く。文は自動では送られない(拡張機能が、外から渡された文を利用者に確かめさせる作り)。
