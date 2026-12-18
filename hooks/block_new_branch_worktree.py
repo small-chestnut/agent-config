@@ -14,6 +14,7 @@ MESSAGE = ("新しいブランチの worktree を git で作るのを止めま�
            "新しいタスクの worktree は、start_session の use_worktree: true でアプリに作らせ、"
            "アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。"
            "アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません。"
+           "start_session が無い VS Code の中では、claude --bg -w <名前> で作らせてください。"
            "ほかの PC から続けるタスクは、git fetch の後に "
            "git worktree add <フォルダ> <作業ブランチ> で作ってください。")
 
