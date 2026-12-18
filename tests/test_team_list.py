@@ -62,30 +62,34 @@ def find(nodes, label):
     return None
 
 
-class リポジトリとタスクごとのまとめ方(unittest.TestCase):
-    def test_名前でPL_SE_PG_QA_ほかの会話に分け_リポジトリとタスクの組ごとにまとめる(self):
+class リポジトリとまとめ方(unittest.TestCase):
+    def test_名前でPL_SE_PG_QA_ほかの会話に分け_SEはピン留め済み_ほかはリポジトリごとにまとめる(self):
         nodes = tree([
             raw("0200-b PG", "b-pg"), raw("0100-a SE", "a-se"), raw("alpha PL｜0200", "pl"),
             raw("0200-b SE", "b-se"), raw("0100-a QA", "a-qa"), raw("0100-a PG", "a-pg"),
             raw("雑談", "chat"), raw("0100-a SE", "beta-se", cwd=BETA), raw("beta PL", "beta-pl", cwd=BETA),
         ])
         self.assertEqual(outline(nodes), [
-            (0, "alpha PL｜0200", "collapsed"),
-            (1, "0100-a SE", "collapsed"), (2, "0100-a QA", "none"), (2, "0100-a PG", "none"),
-            (1, "0200-b SE", "collapsed"), (2, "0200-b PG", "none"),
-            (1, "ほかの会話(1)", "collapsed"), (2, "雑談", "none"),
-            (0, "beta PL", "collapsed"), (1, "0100-a SE", "none"),
+            (0, "ピン留め済み", "expanded"),
+            (1, "0100-a SE", "none"), (1, "0100-a SE", "none"), (1, "0200-b SE", "none"),
+            (0, "alpha", "expanded"),
+            (1, "alpha PL｜0200", "expanded"),
+            (2, "0100-a QA", "none"), (2, "0100-a PG", "none"), (2, "0200-b PG", "none"), (2, "雑談", "none"),
+            (0, "beta", "expanded"),
+            (1, "beta PL", "none"),
         ])
+        self.assertEqual([c["sessionId"] for c in nodes[0]["children"]], ["a-se", "beta-se", "b-se"])
 
     def test_worktreeのcwdの行は_バックスラッシュでもスラッシュでも_本体のリポジトリにまとめる(self):
         nodes = tree([raw("alpha PL", "pl"), raw("t SE", "se1", cwd=worktree(ALPHA)),
                       raw("u SE", "se2", cwd=worktree(ALPHA.replace("\\", "/"), "wt-2", "/"))])
-        self.assertEqual(outline(nodes), [(0, "alpha PL", "collapsed"), (1, "t SE", "none"), (1, "u SE", "none")])
+        self.assertEqual(outline(nodes), [(0, "ピン留め済み", "expanded"), (1, "t SE", "none"), (1, "u SE", "none"),
+                                          (0, "alpha", "expanded"), (1, "alpha PL", "none")])
 
     @unittest.skipUnless(os.name == "nt", "大文字と小文字を区別しないのは Windows だけ")
     def test_Windowsでは_大文字と小文字を区別せずに同じリポジトリとみなす(self):
-        nodes = tree([raw("alpha PL", "pl"), raw("t SE", "se", cwd=worktree(ALPHA.upper()))])
-        self.assertEqual(outline(nodes), [(0, "alpha PL", "collapsed"), (1, "t SE", "none")])
+        nodes = tree([raw("alpha PL", "pl"), raw("t PG", "pg", cwd=worktree(ALPHA.upper()))])
+        self.assertEqual(outline(nodes), [(0, "alpha", "expanded"), (1, "alpha PL", "expanded"), (2, "t PG", "none")])
 
     def test_cwdかsessionIdが無い行は捨てる(self):
         broken = [{"name": "t SE", "sessionId": "x"}, {"name": "t PG", "cwd": ALPHA}, "文字列"]
@@ -93,48 +97,66 @@ class リポジトリとタスクごとのまとめ方(unittest.TestCase):
 
     def test_同じタスクのSEの行が2つなら_最初の1つがSEで_ほかはPG_QAと同じ扱い(self):
         nodes = tree([raw("alpha PL", "pl"), raw("t SE", "first"), raw("t SE", "second")])
-        self.assertEqual(outline(nodes), [(0, "alpha PL", "collapsed"), (1, "t SE", "collapsed"), (2, "t SE", "none")])
+        self.assertEqual(outline(nodes), [(0, "ピン留め済み", "expanded"), (1, "t SE", "none"),
+                                          (0, "alpha", "expanded"), (1, "alpha PL", "expanded"), (2, "t SE", "none")])
         self.assertEqual(nodes[0]["children"][0]["sessionId"], "first")
+        self.assertEqual(nodes[1]["children"][0]["children"][0]["sessionId"], "second")
 
 
 class 並びの分かれ道(unittest.TestCase):
-    def test_PLが1つのリポジトリはPLの行_0か2つ以上はリポジトリの名前の見出し(self):
-        nodes = tree([raw("t SE", "a-se"), raw("alpha PL", "p1", cwd=BETA), raw("beta PL 2", "p2", cwd=BETA),
-                      raw("u SE", "b-se", cwd=BETA), raw("g PL", "g-pl", cwd=GAMMA)])
+    def test_PLが1つのリポジトリはPLの下に並べ_0か2つ以上はPLと並べて見出しの下に置く(self):
+        nodes = tree([raw("alpha PL", "p1", cwd=BETA), raw("beta PL 2", "p2", cwd=BETA), raw("x PG", "b-pg", cwd=BETA),
+                      raw("g PL", "g-pl", cwd=GAMMA), raw("g PG", "g-pg", cwd=GAMMA), raw("雑談", "chat", cwd=ALPHA)])
         self.assertEqual(outline(nodes), [
-            (0, "alpha", "collapsed"), (1, "t SE", "none"),
-            (0, "beta", "collapsed"), (1, "alpha PL", "none"), (1, "beta PL 2", "none"), (1, "u SE", "none"),
-            (0, "g PL", "none"),
+            (0, "alpha", "expanded"), (1, "雑談", "none"),
+            (0, "beta", "expanded"), (1, "alpha PL", "none"), (1, "beta PL 2", "none"), (1, "x PG", "none"),
+            (0, "gamma", "expanded"), (1, "g PL", "expanded"), (2, "g PG", "none"),
         ])
         self.assertIsNone(nodes[0]["sessionId"])
-        self.assertEqual(nodes[2]["sessionId"], "g-pl")
+        self.assertEqual(nodes[1]["children"][0]["sessionId"], "p1")
 
-    def test_SEの無いタスクは_タスク名の見出し(self):
-        nodes = tree([raw("alpha PL", "pl"), raw("t PG", "pg"), raw("t QA", "qa")])
-        self.assertEqual(outline(nodes), [(0, "alpha PL", "collapsed"), (1, "t", "collapsed"),
-                                          (2, "t PG", "none"), (2, "t QA", "none")])
-        self.assertIsNone(nodes[0]["children"][0]["sessionId"])
+    def test_SEしか無いリポジトリには_見出しを出さない(self):
+        nodes = tree([raw("t SE", "se"), raw("g PL", "g-pl", cwd=GAMMA)])
+        self.assertEqual(outline(nodes), [(0, "ピン留め済み", "expanded"), (1, "t SE", "none"),
+                                          (0, "gamma", "expanded"), (1, "g PL", "none")])
 
-    def test_引数のフォルダのリポジトリが先で開いていて_ほかは名前の順で畳む(self):
-        raws = [raw("a PL", "a", cwd=ALPHA), raw("b PL", "b", cwd=BETA), raw("g PL", "g", cwd=GAMMA),
-                raw("t SE", "g-se", cwd=GAMMA)]
-        nodes = tree(raws, folder=worktree(GAMMA))
-        self.assertEqual([(n["label"], n["expand"]) for n in nodes],
-                         [("g PL", "expanded"), ("a PL", "none"), ("b PL", "none")])
-        nodes = tree(raws, folder="")
-        self.assertEqual([n["label"] for n in nodes], ["a PL", "b PL", "g PL"])
-        self.assertEqual(nodes[2]["expand"], "collapsed")
+    def test_SEが1つも無ければ_ピン留め済みの見出しを出さない(self):
+        nodes = tree([raw("alpha PL", "pl")])
+        self.assertEqual(outline(nodes), [(0, "alpha", "expanded"), (1, "alpha PL", "none")])
 
-    def test_PLもチームの一員も無いリポジトリの行は_一番下の1つのほかの会話にまとめる(self):
-        nodes = tree([raw("alpha PL", "pl"), raw("x", "g1", cwd=GAMMA), raw("y", "b1", cwd=BETA),
-                      raw("z", "g2", cwd=GAMMA)])
-        self.assertEqual(outline(nodes), [(0, "alpha PL", "none"), (0, "ほかの会話(3)", "collapsed"),
-                                          (1, "y", "none"), (1, "x", "none"), (1, "z", "none")])
+    def test_ピン留め済みの下は_全部のリポジトリのSEをタスクの名前の順(self):
+        nodes = tree([raw("b SE", "b-se", cwd=GAMMA), raw("a SE", "a-se", cwd=BETA), raw("c SE", "c-se")])
+        self.assertEqual([c["sessionId"] for c in nodes[0]["children"]], ["a-se", "b-se", "c-se"])
 
-    def test_PG_QAの無いSEは子なし_あれば畳む(self):
-        nodes = tree([raw("alpha PL", "pl"), raw("a SE", "a-se"), raw("b SE", "b-se"), raw("b PG", "b-pg")])
-        self.assertEqual([(n["label"], n["expand"]) for n in nodes[0]["children"]],
-                         [("a SE", "none"), ("b SE", "collapsed")])
+    def test_リポジトリの見出しは_会話のupdatedAtの最も新しいものが新しい順_引数のフォルダで順は変わらない(self):
+        raws = [raw("a PL", "a", cwd=ALPHA), raw("a2 PL", "a2", cwd=ALPHA),
+                raw("b PL", "b", cwd=BETA), raw("g PL", "g", cwd=GAMMA)]
+        updated = {"a": 100, "a2": 400, "b": 300, "g": 200}.get
+        for folder in ("", worktree(GAMMA), worktree(ALPHA)):
+            nodes = team_list.build_tree(raws, folder, no_ticket, updated)["nodes"]
+            self.assertEqual([n["label"] for n in nodes], ["alpha", "beta", "gamma"])
+        updated = {"a": 100, "a2": 150, "b": 300, "g": 200}.get
+        nodes = team_list.build_tree(raws, "", no_ticket, updated)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["beta", "gamma", "alpha"])
+
+    def test_updatedAtの無いリポジトリは後ろで_同じなら名前の順_大文字と小文字は区別しない(self):
+        raws = [raw("z PL", "z", cwd="C:\\work\\Zed"), raw("b PL", "b", cwd=BETA),
+                raw("a PL", "a", cwd=ALPHA), raw("g PL", "g", cwd=GAMMA)]
+        nodes = team_list.build_tree(raws, "", no_ticket, {"g": 5}.get)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["gamma", "alpha", "beta", "Zed"])
+        nodes = team_list.build_tree(raws, "", no_ticket, {"b": 7, "z": 7}.get)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["beta", "Zed", "alpha", "gamma"])
+
+    def test_PLもチームの一員も無いリポジトリも_自分の見出しの下にほかの会話の行を出す(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("x", "g1", cwd=GAMMA), raw("y", "b1", cwd=BETA)])
+        self.assertEqual(outline(nodes), [(0, "alpha", "expanded"), (1, "alpha PL", "none"),
+                                          (0, "beta", "expanded"), (1, "y", "none"),
+                                          (0, "gamma", "expanded"), (1, "x", "none")])
+
+    def test_タスク名の見出しも_ほかの会話の見出しも作らず_PG_QAはタスクの名前の順_ほかの会話はその後(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("雑談", "chat"), raw("b PG", "b-pg"), raw("a QA", "a-qa"),
+                      raw("b QA", "b-qa")])
+        self.assertEqual([c["label"] for c in nodes[0]["children"][0]["children"]], ["a QA", "b PG", "b QA", "雑談"])
 
     def test_名前の無い行のラベルはsessionIdの先頭8文字(self):
         nodes = tree([raw(None, "0123456789abcdef", cwd=GAMMA)])
@@ -145,25 +167,19 @@ class 説明とツールチップとid(unittest.TestCase):
     def tickets(self, table):
         return lambda task, base: table.get((task, base), ("", ""))
 
-    def test_PLの行の説明は状態に_利用者待ちのタスクの数を足す(self):
-        read = self.tickets({("a", worktree(ALPHA)): ("実装中", "返事"), ("b", ALPHA): ("設計中", "返事2"),
-                             ("c", ALPHA): ("実装中", "")})
-        nodes = tree([raw("alpha PL", "pl", status="busy"), raw("a SE", "a-se", cwd=worktree(ALPHA)),
-                      raw("b PG", "b-pg"), raw("c PG", "c-pg"), raw("x PL", "pl2", cwd=BETA, status="starting")],
-                     read_ticket=read)
-        self.assertEqual(nodes[0]["description"], "動作中 · 利用者待ち 2")
-        self.assertEqual(nodes[1]["description"], "starting")
+    def test_SEの行の説明は_PLが1つなら_PLの名前の下_ほかは空_ほかの行と見出しの説明は空(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("a SE", "a-se"), raw("a PG", "a-pg"), raw("b SE", "b-se", cwd=BETA),
+                      raw("b2 PL", "p1", cwd=BETA), raw("b3 PL", "p2", cwd=BETA)])
+        pinned = nodes[0]["children"]
+        self.assertEqual([(c["label"], c["description"]) for c in pinned], [("a SE", "alpha PL の下"), ("b SE", "")])
+        self.assertEqual(nodes[0]["description"], "")
+        for n in walk(nodes[1:]):
+            self.assertEqual(n["description"], "")
 
-    def test_PLの状態はidleが待機中_stateでも読む(self):
-        row = {"cwd": ALPHA, "sessionId": "p", "name": "alpha PL", "kind": "interactive", "state": "idle"}
-        self.assertEqual(tree([row])[0]["description"], "待機中")
-
-    def test_SEの行の説明は_利用者待ちがあれば利用者待ち_無ければステータス(self):
+    def test_SEの行のツールチップは_名前に_利用者待ちがあればその文を足す(self):
         read = self.tickets({("a", ALPHA): ("実装中", "画面の確かめ"), ("b", ALPHA): ("設計中", "")})
-        children = tree([raw("alpha PL", "pl"), raw("a SE", "a-se"), raw("b SE", "b-se")],
-                        read_ticket=read)[0]["children"]
-        self.assertEqual([(c["description"], c["tooltip"]) for c in children],
-                         [("利用者待ち", "a SE\n利用者待ち: 画面の確かめ"), ("設計中", "b SE")])
+        pinned = tree([raw("alpha PL", "pl"), raw("a SE", "a-se"), raw("b SE", "b-se")], read_ticket=read)[0]["children"]
+        self.assertEqual([c["tooltip"] for c in pinned], ["a SE\n利用者待ち: 画面の確かめ", "b SE"])
 
     def test_SEが無いタスクのチケットは_リポジトリのパスの下で読む(self):
         calls = []
@@ -172,22 +188,123 @@ class 説明とツールチップとid(unittest.TestCase):
 
     def test_バックグラウンドの行のツールチップに注意を足す(self):
         nodes = tree([raw("alpha PL", "pl", kind="background")])
-        self.assertEqual(nodes[0]["tooltip"], "alpha PL\n" + team_list.BACKGROUND_TIP)
+        self.assertEqual(nodes[0]["children"][0]["tooltip"], "alpha PL\n" + team_list.BACKGROUND_TIP)
 
-    def test_PG_QAと見出しの説明は空で_見出しのツールチップも空(self):
-        nodes = tree([raw("alpha PL", "pl"), raw("t PG", "pg")])
-        heading = nodes[0]["children"][0]
-        self.assertEqual((heading["description"], heading["tooltip"]), ("", ""))
-        self.assertEqual(heading["children"][0]["description"], "")
+    def test_見出しのツールチップは空(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("t SE", "se")])
+        self.assertEqual([n["tooltip"] for n in nodes], ["", ""])
 
-    def test_idは_作り直しても変わらず_行はsessionId_見出しはリポジトリとタスクから作る(self):
-        raws = [raw("alpha PL", "pl"), raw("t PG", "pg"), raw("x", "chat"), raw("g", "g1", cwd=GAMMA)]
+    def test_idは_作り直しても変わらず_行はsessionId_見出しはリポジトリから作る(self):
+        raws = [raw("alpha PL", "pl"), raw("t PG", "pg"), raw("t SE", "se"), raw("x", "chat"), raw("g", "g1", cwd=GAMMA)]
         first, second = tree(raws), tree(list(reversed(raws)))
         ids = [sorted(n["id"] for n in walk(nodes)) for nodes in (first, second)]
         self.assertEqual(ids[0], ids[1])
         self.assertEqual(len(set(ids[0])), len(ids[0]))
         self.assertIn("pl", ids[0])
-        self.assertTrue(find(first, "t")["id"].startswith("task:"))
+        self.assertTrue(find(first, "alpha")["id"].startswith("repo:"))
+
+
+class 点の印(unittest.TestCase):
+    def dots(self, raws, read_ticket=no_ticket):
+        return {n["label"]: n["dot"] for n in walk(tree(raws, read_ticket=read_ticket))}
+
+    def test_動いているは灰_待っているはidle_ほかはnull(self):
+        dots = self.dots([raw("a PL", "a", status="busy"), raw("b PL", "b", cwd=BETA, status="idle"),
+                          raw("c PL", "c", cwd=GAMMA, status="starting")])
+        self.assertEqual((dots["a PL"], dots["b PL"], dots["c PL"]), ("gray", "idle", None))
+
+    def test_stateでも読む(self):
+        row = {"cwd": ALPHA, "sessionId": "p", "name": "alpha PL", "kind": "interactive", "state": "busy"}
+        self.assertEqual(tree([row])[0]["children"][0]["dot"], "gray")
+
+    def test_PLの名前に利用者待ちがあれば_状態にかかわらず橙(self):
+        dots = self.dots([raw("alpha PL｜0200 利用者待ち", "a", status="busy"),
+                          raw("beta PL｜利用者待ち", "b", cwd=BETA, status="idle")])
+        self.assertEqual({dots[k] for k in dots if "PL" in k}, {"orange"})
+
+    def test_チームのチケットに利用者待ちがあれば_SEだけが橙_PG_QAとほかの行は状態のまま(self):
+        read = lambda task, base: ("実装中", "返事") if task == "a" else ("実装中", "")
+        dots = self.dots([raw("alpha PL", "pl", status="busy"), raw("a SE", "a-se", status="busy"),
+                          raw("a PG", "a-pg", status="idle"), raw("a QA", "a-qa", status="busy"),
+                          raw("b SE", "b-se", status="idle"), raw("b PG", "b-pg", status="busy"),
+                          raw("雑談", "chat", status="busy")], read_ticket=read)
+        self.assertEqual(dots["a SE"], "orange")
+        self.assertEqual((dots["a PG"], dots["a QA"]), ("idle", "gray"))
+        self.assertEqual((dots["alpha PL"], dots["b SE"], dots["b PG"], dots["雑談"]), ("gray", "idle", "gray", "gray"))
+
+    def test_見出しの点は無い(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("t SE", "se")])
+        self.assertEqual([n["dot"] for n in nodes], [None, None])
+
+    def test_updatedAtは_会話の行だけが持ち_引数の関数で引く(self):
+        nodes = team_list.build_tree([raw("alpha PL", "pl"), raw("t SE", "se")], "", no_ticket,
+                                     lambda session_id: {"pl": 1234}.get(session_id))["nodes"]
+        self.assertEqual([n["updatedAt"] for n in nodes], [None, None])
+        self.assertEqual(nodes[0]["children"][0]["updatedAt"], None)
+        self.assertEqual(nodes[1]["children"][0]["updatedAt"], 1234)
+
+
+class 行のリポジトリと空の会話(unittest.TestCase):
+    def test_会話の行はリポジトリのパスをrepoに持ち_worktreeの行も本体のリポジトリ_見出しはnull(self):
+        nodes = tree([raw("alpha PL", "pl"), raw("t SE", "se", cwd=worktree(ALPHA)), raw("t PG", "pg", cwd=worktree(ALPHA, "wt-2")),
+                      raw("x", "g", cwd=GAMMA)])
+        found = {n["label"]: n["repo"] for n in walk(nodes)}
+        self.assertEqual(found, {"ピン留め済み": None, "t SE": ALPHA, "alpha": None, "alpha PL": ALPHA,
+                                 "t PG": ALPHA, "gamma": None, "x": GAMMA})
+
+    def test_repoは_スラッシュ区切りの行ならスラッシュ区切り(self):
+        repo = ALPHA.replace("\\", "/")
+        nodes = tree([raw("alpha PL", "pl", cwd=worktree(repo, "wt", "/"))])
+        self.assertEqual(nodes[0]["children"][0]["repo"], repo)
+
+    def updated(self, table):
+        return lambda session_id: table.get(session_id)
+
+    def labels(self, raws, table=None):
+        nodes = team_list.build_tree(raws, "", no_ticket, self.updated(table or {}))["nodes"]
+        return [n["label"] for n in walk(nodes)]
+
+    def test_記録が無く_名前が_cwdの最後のフォルダ名_16進数2桁_の行は出さない(self):
+        labels = self.labels([raw("alpha PL", "pl"), raw("alpha-6d", "empty"), raw("wt-1-0f", "e2", cwd=worktree(ALPHA)),
+                              raw("alpha-d2", "e3", cwd=GAMMA)], {"pl": 1})
+        self.assertNotIn("alpha-6d", labels)
+        self.assertNotIn("wt-1-0f", labels)
+        self.assertIn("alpha-d2", labels)  # gamma の仮の名前ではない
+
+    def test_記録があれば出す_名前を付けて始めたばかりで記録の無い行も出す(self):
+        labels = self.labels([raw("alpha PL", "pl"), raw("alpha-6d", "has-record"), raw("alpha-xyz", "named"),
+                              raw("alpha-6", "short"), raw("alpha-6d0", "long")], {"has-record": 5})
+        for name in ("alpha-6d", "alpha-xyz", "alpha-6", "alpha-6d0"):
+            self.assertIn(name, labels)
+
+    def test_空の会話は_会話のタブの名前の辞書にも入れない(self):
+        tabs = team_list.build_tree([raw("alpha-6d", "empty"), raw("x", "y")], "", no_ticket)["tabs"]
+        self.assertEqual(tabs, {"x": ALPHA})
+
+
+class 会話のタブの名前(unittest.TestCase):
+    def tabs(self, raws):
+        return team_list.build_tree(raws, "", no_ticket)["tabs"]
+
+    def test_全部のリポジトリの全部の会話の行の名前から_cwdを引く_26文字以上は24文字と省略記号(self):
+        short, boundary, long_ = "あ" * 5, "x" * 25, "y" * 26
+        tabs = self.tabs([raw(short, "1"), raw(boundary, "2", cwd=BETA), raw(long_, "3", cwd=GAMMA, kind="background"),
+                          raw("t SE", "4", cwd=worktree(ALPHA)), raw("雑談", "5", cwd=BETA)])
+        self.assertEqual(tabs, {short: ALPHA, boundary: BETA, "y" * 24 + "…": GAMMA,
+                                "t SE": worktree(ALPHA), "雑談": BETA})
+
+    def test_同じタブの名前に違うcwdの行が2つ以上なら_null_同じcwdならそのcwd(self):
+        tabs = self.tabs([raw("t SE", "1", cwd=worktree(ALPHA)), raw("t SE", "2", cwd=worktree(BETA)),
+                          raw("t SE", "3", cwd=worktree(ALPHA)), raw("u PG", "4"), raw("u PG", "5")])
+        self.assertEqual(tabs, {"t SE": None, "u PG": ALPHA})
+
+    def test_名前の無い行は入れない(self):
+        self.assertEqual(self.tabs([raw(None, "1"), raw("", "2"), raw("x", "3")]), {"x": ALPHA})
+
+    def test_同じsessionIdの行は1つとして数える(self):
+        tabs = self.tabs([raw("t SE", "same", cwd=worktree(ALPHA), kind="background"),
+                          raw("t SE", "same", cwd=worktree(BETA))])
+        self.assertEqual(tabs, {"t SE": worktree(BETA)})
 
 
 class 同じsessionIdの行(unittest.TestCase):
@@ -234,7 +351,7 @@ class claudeが失敗したとき(unittest.TestCase):
 class 引数(unittest.TestCase):
     def test_引数のフォルダが無くても動き_nodesを出す(self):
         code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", "")), b"")
-        self.assertEqual((code, json.loads(out)), (0, {"nodes": []}))
+        self.assertEqual((code, json.loads(out)), (0, {"nodes": [], "tabs": {}}))
 
     def test_引数が多ければ使い方を標準エラーに出して終了コード2(self):
         code, out, err = helpers.run_main(lambda: team_list.main(["team_list.py", "a", "b"]), b"")
