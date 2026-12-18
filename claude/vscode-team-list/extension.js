@@ -10,6 +10,7 @@ const BACKGROUND_REFRESH_MS = 30000; // 一覧が見えていない間(会話の
 const OPEN_URI = "vscode://anthropic.claude-code/open?session=";
 const CHAT_VIEW_TYPE = "claudeVSCodePanel";
 const DECORATION_SCHEME = "agent-config-team";
+const PINNED_ID = "pinned"; // team_list.py の「ピン留め済み」の見出しの id
 const DEBOUNCE_MS = 150;
 const HIGHLIGHT_MS = 2000;
 const MAX_REMEMBERED_FILES = 200;
@@ -86,7 +87,7 @@ class TeamTree {
     this.blankIcon = blankIcon;
     this.roots = [];
     this.bySession = new Map(); // sessionId → TreeItem
-    this.sessionByTab = new Map(); // 会話のタブの名前 → sessionId(同じ名前が2つ以上なら null)
+    this.sessionsByTab = new Map(); // 会話のタブの名前 → その名前に合う行の sessionId の並び
     this.changed = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.changed.event;
     this.running = false;
@@ -115,14 +116,24 @@ class TeamTree {
       item.sessionId = node.sessionId;
       item.dot = node.dot;
       item.updatedAt = node.updatedAt;
+      item.pinned = Boolean(parent && parent.id === PINNED_ID);
       item.resourceUri = vscode.Uri.from({ scheme: DECORATION_SCHEME, path: `/${node.sessionId}` });
       item.iconPath = this.blankIcon; // 無いと、ファイルのアイコンが付く
       item.command = { command: "agentConfigTeamList.open", title: "会話のタブを開く", arguments: [node.sessionId] };
       this.bySession.set(node.sessionId, item);
       const title = tabTitle(node.label);
-      this.sessionByTab.set(title, this.sessionByTab.has(title) ? null : node.sessionId);
+      this.sessionsByTab.set(title, [...(this.sessionsByTab.get(title) || []), node.sessionId]);
     }
     return item;
+  }
+
+  // 前に出ている会話のタブの名前に合う行。2つ以上あれば、利用者が最後に押した行、無ければ SE の行(ピン留め済みの下)。
+  // どれも無ければ null(同じタスクの SE・PG・QA は、名前が長いと、タブの名前が同じになるため。ADR 0201-2)
+  sessionForTab(name, lastPressed) {
+    const ids = this.sessionsByTab.get(name) || [];
+    if (ids.length <= 1) return ids[0] || null;
+    if (ids.includes(lastPressed)) return lastPressed;
+    return ids.find((id) => this.bySession.get(id).pinned) || null;
   }
 
   // 一覧を読み直して描き直し、読んだ出力を返す。前の読みが終わらないうちは、何もせず null
@@ -134,7 +145,7 @@ class TeamTree {
       const folder = (vscode.workspace.workspaceFolders || [])[0];
       data = await loadTree(script, folder ? folder.uri.fsPath : "");
       this.bySession = new Map();
-      this.sessionByTab = new Map();
+      this.sessionsByTab = new Map();
       this.roots = data.error ? [new vscode.TreeItem(data.error)] : data.nodes.map((node) => this.toItem(node, undefined));
     } catch (error) {
       data = null;
@@ -323,6 +334,7 @@ function activate(context) {
   const follower = new ChatFollower();
   const view = vscode.window.createTreeView("agentConfigTeamList", { treeDataProvider: tree });
   const readAt = new Map(); // sessionId → そのセッションを既読にした時刻
+  let lastPressed = null; // 利用者が一覧で最後に押した行の sessionId
   let started = false;
   let revealed = null; // 一覧で選んだ(reveal した)セッション
   let timer;
@@ -330,7 +342,7 @@ function activate(context) {
   // 前に出ている会話のセッションを、既読にし、一覧で選ばれた色にする
   const syncForeground = () => {
     const chat = chatTab();
-    const id = chat && tree.sessionByTab.get(chat.name);
+    const id = chat && tree.sessionForTab(chat.name, lastPressed);
     if (!id) return;
     readAt.set(id, Date.now());
     const item = tree.bySession.get(id);
@@ -372,6 +384,7 @@ function activate(context) {
     vscode.window.tabGroups.onDidChangeTabGroups(onTabChange),
     vscode.commands.registerCommand("agentConfigTeamList.refresh", refresh),
     vscode.commands.registerCommand("agentConfigTeamList.open", (sessionId) => {
+      lastPressed = sessionId;
       readAt.set(sessionId, Date.now());
       dots.update(tree.bySession, readAt);
       return vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + sessionId));
