@@ -1,6 +1,6 @@
 # 0200-vscode-session-list 左のセッションの一覧に、話す相手だけを並べる
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,7 +8,7 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. VS Code の Sessions の一覧に、worktree のセッションとアーカイブの印を付けたセッションがどう出るかを試す(完了条件: 試した結果が設計の節にある)
 - [x] 2. 自作のチームの一覧の設計を書く(依存: 1)(完了条件: 設計の節が書かれ、PL に設計レビューを頼んだ)
-- [/] 3. チームの一覧の拡張機能を作る(依存: 2)(完了条件: 設計のテストが通る)
+- [x] 3. チームの一覧の拡張機能を作る(依存: 2)(完了条件: 設計のテストが通る)
 - [ ] 4. 2つのチームを回して、自作の一覧に PL と各 SE が出て、PG・QA が畳まれるのを確かめる(依存: 3)(完了条件: 利用者と確かめた結果が「実装」の節にある)
 
 ## ゴール
@@ -109,6 +109,39 @@ R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で�
 | `tests/test_install_team_list.py`: 同じ版が入っていれば `code --install-extension` を呼ばない | small | R15-1 |
 
 ### サブタスクの前提
+
+## 実装
+
+コミット 5c0b622。手順2(PG の分)を終えた。手順1(vscode.md・README)は SE の分で、ここでは触っていない。
+
+作ったもの(`claude/vscode-team-list/`): `team_list.py`・`install_team_list.py`・`extension.js`・`package.json`・`resources/team.svg`。仕様は `docs/specs/team_list.py.md`(`extension.js` の分も)・`docs/specs/install_team_list.py.md`。
+
+テストは、設計のテスト一覧のとおり。
+
+- `tests/test_team_list.py`(small、15件): 名前で分ける・フォルダの外を捨てる・同じ `sessionId`・`claude` の失敗。
+- `tests/medium_test_team_list.py`(medium、8件): チケットから、ステータスと利用者待ちを読む。
+- `tests/test_install_team_list.py`(small、5件)・`tests/medium_test_install_team_list.py`(medium、6件): 同じ版なら入れない・`.vsix` の中身・版。
+
+実行した結果(この PC、2026-12-18):
+
+- `python -m unittest discover -s tests -p "*test_*.py"`: 204件が通った。
+- `python scripts/lint.py`: ruff も jscpd も指摘なし。
+
+テストを置かない所は、動かして確かめた。
+
+- `team_list.py` を、この PC の `claude agents --json` で動かした。`agent-config` のフォルダで、PL 1行・この SE・PG・QA のチーム1つ・ほかの会話1行が出て、LogiFee の行は出なかった。
+- `extension.js` を、偽の `vscode` モジュール(一時フォルダ)で動かした。PL の行・タスクの見出しの下の SE の行と畳んだ「PG・QA(2)」・畳んだ「ほかの会話(1)」が並び、行を押す操作で `vscode://anthropic.claude-code/open?session=<id>` を開いた。
+- 作った `.vsix` を、利用者の VS Code を変えない別の拡張機能のフォルダ(`code --extensions-dir <一時フォルダ> --install-extension`)に入れた。`agent-config.team-list@1.0.<n>` が入った。
+
+まだ確かめていない所は、設計の手順3(利用者と VS Code で確かめる)。本物の VS Code で、左に「チーム」が出ること・畳みと開閉・行を押して会話のタブが開くこと(worktree の中の SE を含む)・5秒ごとの更新は、まだ見ていない。
+
+設計に書かれていなくて、決めた所:
+
+- 同じタスクに SE の行が2つあれば、最初の1つを SE の行にし、残りを畳んだ側に入れる。
+- `sessionId` と `cwd` の無い行は捨てる。名前の無い行は `others` に入れる。
+- PL の行の説明に、状態(`idle` は「待機中」、`busy` は「動作中」)を出す(モックアップ `team-list.svg` に合わせた)。
+- `team_list.py` が `claude` を 30 秒待っても終わらなければ、`error` を出す。
+- `code` が無いときの1行は標準エラーに出す。
 
 ## レビュー
 
