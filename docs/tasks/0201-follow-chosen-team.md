@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code で、話しているセッションの書き換えが会話の右に出るか・一覧がデスクトップアプリと同じかの確かめ [0201-follow-chosen-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: ほかのリポジトリのセッションを、そのリポジトリの VS Code のウィンドウで開く形でよいかの答え(1つのウィンドウでは開けないと分かった) [0201-follow-chosen-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0201-1 がコミットされている)
 - [x] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
 - [x] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある。途中で、話しているチームを自動で出す形に要件が変わった)
@@ -81,6 +81,8 @@ Claude Code の拡張機能 2.1.352(`extension.js`・`webview/index.js`)・File 
 5. 拡張機能は、`createFileSystemWatcher(new RelativePattern(Uri.file(<絶対パス>), '**/*'))` で、開いたフォルダの外も監視できる(VS Code 1.64 以降)。`showTextDocument(doc, { viewColumn: ViewColumn.Beside, preserveFocus: true, preview: true })` で、会話のタブの隣のグループに、会話から注意を移さずに開ける。
 6. 会話のタブは、viewType が `claudeVSCodePanel` の webview(`Tab.input` は `TabInputWebview`。viewType は接頭辞付きで返ることがあるので末尾で比べる)。タブの名前は、セッションの名前(`--name` の custom-title、無ければ AI が付けた題など)で、25文字を超えると先頭の24文字に「…」が付き、同じ名前のタブには末尾に空白が足される。名前を変えると追従する。Claude Code の拡張機能は、今のタブのセッションの id を外に出さない(公開 API・コマンド・context key が無い)。
 7. よって、前に出ている会話のタブのチームは、タブの名前(末尾の空白と「…」を除く)を、`claude agents --json` の `name` と前方一致で照らして決められる。SE・PG・QA は同じタスク名で始まるので、チームは決まるが、役割は見分けられない。タスク名が24文字を超え、先頭の24文字がほかのタスクと同じときは、決められない。デスクトップアプリのセッションのタブの名前は、確かめていない。
+
+調べたこと9(2026-12-18、Claude Code の拡張機能 2.1.352 の `extension.js`・`webview/index.js` と、VS Code のログ `Claude VSCode.log` を読んだ): `vscode://anthropic.claude-code/open?session=<id>` は、会話の記録を、そのウィンドウで開いた1つ目のフォルダの記録フォルダと、そのリポジトリの `git worktree list` に出る worktree の記録フォルダの中でだけ探し(`candidateProjectDirs`)、無ければ空の会話を作って「Couldn't open that session here…」を出す。デスクトップアプリかどうか(entrypoint)は関係しない。URI の引数は `session`・`prompt`・`windowId` だけで、フォルダは渡せない。ウィンドウにフォルダを足しても、探すのは1つ目のフォルダだけ。よって、1つの VS Code のウィンドウでは、ほかのリポジトリ(LogiFee)の会話を開けない。開くには、そのリポジトリを開いた VS Code のウィンドウで開く。デスクトップアプリで動いている最中の会話は、見つかっても「別のプロセスが開いている」と利用者に聞く状態になる。
 
 ### ADR
 
