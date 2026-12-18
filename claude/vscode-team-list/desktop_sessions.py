@@ -14,9 +14,13 @@ from typing import NamedTuple
 
 TIMEOUT_SECONDS = 30
 SHAPE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError)
-USER_DATA_DIR = re.compile(r'--user-data-dir=(?:"([^"]*)"|(\S+))')
+# 値は、引用符で囲まれていれば、その中。無ければ、次の引数(`--` か `/` で始まる)か行の終わりまで(`ps` は引数を引用符で囲まず、
+# macOS の既定のフォルダ `Application Support` は空白を含む)。
+USER_DATA_DIR = re.compile(r'--user-data-dir=(?:"([^"]*)"|([^\r\n]+?))(?=\s--|\s/|[\r\n]|$)')
+# Windows PowerShell 5.1 は、出力をコンソールのコードページ(日本語の Windows は cp932)で書くので、UTF-8 に変えてから出す
+UTF8_OUTPUT = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
 WINDOWS_COMMAND = ["powershell", "-NoProfile", "-Command",
-                   "(Get-CimInstance Win32_Process -Filter \"name='claude.exe'\").CommandLine"]
+                   UTF8_OUTPUT + "(Get-CimInstance Win32_Process -Filter \"name='claude.exe'\").CommandLine"]
 POSIX_COMMAND = ["ps", "-axo", "command="]
 
 

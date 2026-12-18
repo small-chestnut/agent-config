@@ -18,6 +18,7 @@ CMDLINE_ROWS = [
     '"C:\\Program Files\\Claude\\claude.exe" --type=gpu-process --user-data-dir="C:\\Users\\Reo\\AppData\\Roaming\\Claude" --x=1',
     '"C:\\Program Files\\Claude\\claude.exe" --type=renderer --user-data-dir="D:\\My Data\\Claude B" --x=1',
     '"C:\\Program Files\\Claude\\claude.exe" --type=utility',
+    '"C:\\Users\\テスト\\Claude.exe" --user-data-dir=C:\\ユーザー\\テスト\\Claude',
     "",
 ]
 CMDLINES = "\n".join(CMDLINE_ROWS)
@@ -30,7 +31,19 @@ def record(id_, cli, last, title="t"):
 class desktop_roots(unittest.TestCase):
     def test_コマンドラインから_user_data_dirを集め_引用符を外し_重ねない(self):
         roots = target.desktop_roots(run=lambda args: CMDLINES)
-        self.assertEqual(roots, ["C:\\Users\\Reo\\AppData\\Roaming\\Claude", "D:\\My Data\\Claude B"])
+        self.assertEqual(roots, ["C:\\Users\\Reo\\AppData\\Roaming\\Claude", "D:\\My Data\\Claude B",
+                                 "C:\\ユーザー\\テスト\\Claude"])
+
+    def test_psの出力は引数を引用符で囲まないので_空白を含む値は次の引数か行の終わりまで(self):
+        rows = [
+            "/Applications/Claude.app/Contents/MacOS/Claude --user-data-dir=/Users/me/Library/Application Support/Claude --x=1",
+            "/Applications/Claude.app/Contents/MacOS/Claude --type=gpu --user-data-dir=/Users/me/Library/Application Support/Claude",
+            "/Applications/Claude.app/Contents/MacOS/Claude --user-data-dir=/Users/me/B /prefetch:4",
+            "/usr/bin/vim notes.txt",
+        ]
+        ps = "\n".join(rows)
+        self.assertEqual(target.desktop_roots(run=lambda args: ps),
+                         ["/Users/me/Library/Application Support/Claude", "/Users/me/B"])
 
     def test_プロセスを読めなければ空(self):
         def broken(args):

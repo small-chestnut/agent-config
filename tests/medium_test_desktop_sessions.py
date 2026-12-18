@@ -5,6 +5,8 @@
 実行(この階層で): python -m unittest tests/medium_test_desktop_sessions.py
 """
 import json
+import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
 import desktop_sessions as target
+
+
+class PowerShellの出力(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "Windows PowerShell が要る")
+    def test_日本語のパスが化けずに読める(self):
+        command = ["powershell", "-NoProfile", "-Command", target.UTF8_OUTPUT + "'C:\\ユーザー\\テスト'"]
+        self.assertEqual(target.run_command(command).strip(), "C:\\ユーザー\\テスト")
+
+    def test_Windowsのコマンドは_出力を_UTF8に変えてから出す(self):
+        self.assertTrue(target.WINDOWS_COMMAND[-1].startswith(target.UTF8_OUTPUT))
 
 
 class 保存ファイル(unittest.TestCase):

@@ -1,6 +1,6 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 実装レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -110,10 +110,11 @@ PC: Reo-Desktop
   - R1-1・R2-2: 利用者の言葉(「適当な会話作ったら？」)で、確かめ用の会話 `0203 確かめ用の会話` を作り、会話を消して(プロセスが止まり、`cliSessionId` が無くなる)から走らせた。`agent-config` の PL の下に、`0203 確かめ用の会話`(`sessionId` は `desktop:local_5b6691de…`・点は `idle`・`openable` は偽)の行が出た。
   - R1-2: その会話をアーカイブした後に走らせると、行は出なかった。確かめ用の会話は、これで片付けた(アーカイブ済み)。
   - 確かめていない所: R2-1(プロセスが止まっていて、まだ `cliSessionId` を持つ会話の行を押して開くこと)は、この PC で止まった会話を作れず、動かしていない(`extension.js` の変更は、`openable` が偽の行だけを先に返す分岐で、`openable` が真か無ければ今までと同じ道を通る)。VS Code のウィンドウを読み直した後の画面は、見ていない。
+- 実装レビューの指摘の直し(2件): Windows のコマンドの先頭に `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;` を足し(足さないと、この PC で日本語のパスが化けるのを確かめた)、`--user-data-dir` の引用符の無い値は、次の引数(`--` か `/` で始まる)か行の終わりまでにした。テストを3件足した(日本語のコマンドラインと空白を含む `ps` の出力が small、PowerShell の日本語の出力が medium)。`python -m unittest discover -s tests -p "*test_*.py"` は 295 件すべて成功、lint は指摘 0 件。Nit(`choose` の「全部」)は、実装のとおりにする。
 - 手順3: 利用者の許可を得て、拡張機能を入れ直した(`agent-config.team-list@1.0.894798740`)。VS Code のウィンドウの読み直しは、利用者に頼んだまま。
 
 ## レビュー
 
-- [ ] `desktop_sessions.py` の `run_command` が PowerShell の出力を UTF-8 で読むが、Windows PowerShell 5.1 はリダイレクトした出力をコンソールのコードページ(この PC は cp932)で書く。この PC で `'C:\ユーザー\テスト'` を出させて読むと文字化けした。ユーザー名か `--user-data-dir` に日本語を含む PC では、フォルダが見つからず、止まった会話が出ない(R1-1)。
-- [ ] `USER_DATA_DIR` の引用符の無い値 `(\S+)` は空白で切れるが、`ps -axo command=` は引数を引用符で囲まずに出す。macOS の既定のフォルダ `~/Library/Application Support/Claude` は空白を含み、止まった会話が出ない(R1-1)。
+- [x] `desktop_sessions.py` の `run_command` が PowerShell の出力を UTF-8 で読むが、Windows PowerShell 5.1 はリダイレクトした出力をコンソールのコードページ(この PC は cp932)で書く。この PC で `'C:\ユーザー\テスト'` を出させて読むと文字化けした。ユーザー名か `--user-data-dir` に日本語を含む PC では、フォルダが見つからず、止まった会話が出ない(R1-1)。
+- [x] `USER_DATA_DIR` の引用符の無い値 `(\S+)` は空白で切れるが、`ps -axo command=` は引数を引用符で囲まずに出す。macOS の既定のフォルダ `~/Library/Application Support/Claude` は空白を含み、止まった会話が出ない(R1-1)。
 - [ ] Nit: 設計の `choose` の「動いている会話の…ある Record を持つフォルダ」が、1つとも全部とも読める(PG は1つと読んだ)。実装の「全部」が R1-3 と仕様に合う。
