@@ -120,11 +120,11 @@ R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で�
 
 - `tests/test_team_list.py`(small、15件): 名前で分ける・フォルダの外を捨てる・同じ `sessionId`・`claude` の失敗。
 - `tests/medium_test_team_list.py`(medium、8件): チケットから、ステータスと利用者待ちを読む。
-- `tests/test_install_team_list.py`(small、5件)・`tests/medium_test_install_team_list.py`(medium、6件): 同じ版なら入れない・`.vsix` の中身・版。
+- `tests/test_install_team_list.py`(small、3件)・`tests/medium_test_install_team_list.py`(medium、6件): 同じ版なら入れない・`.vsix` の中身・版。
 
 実行した結果(この PC、2026-12-18):
 
-- `python -m unittest discover -s tests -p "*test_*.py"`: 204件が通った。
+- `python -m unittest discover -s tests -p "*test_*.py"`: 202件が通った(Nit で重なる2件を消した後)。
 - `python scripts/lint.py`: ruff も jscpd も指摘なし。
 
 テストを置かない所は、動かして確かめた。
@@ -145,4 +145,4 @@ R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で�
 
 ## レビュー
 
-- [ ] Nit: テストが設計のテスト一覧の7件より多く(34件)、版が中身で変わることを small(`test_中身が違えば版が変わる`)と medium(`test_中身を変えると版が変わる`)の両方で確かめるなど、重なりがある。残すテストは、壊れるリスクから決める(全体の CLAUDE.md のリスクベースドテスト)。
+- [x] Nit: テストが設計のテスト一覧の7件より多く(34件)、版が中身で変わることを small(`test_中身が違えば版が変わる`)と medium(`test_中身を変えると版が変わる`)の両方で確かめるなど、重なりがある。残すテストは、壊れるリスクから決める(全体の CLAUDE.md のリスクベースドテスト)。

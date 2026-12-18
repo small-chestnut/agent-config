@@ -41,13 +41,6 @@ class 入れ直すか(unittest.TestCase):
     def test_別の版が入っているだけなら入れる(self):
         self.assertFalse(target.is_installed(f"{target.EXTENSION_ID}@1.0.1\n", target.content_version(FILES)))
 
-    def test_中身が違えば版が変わる(self):
-        self.assertNotEqual(target.content_version(FILES),
-                            target.content_version({**FILES, "extension.js": b"changed"}))
-
-    def test_版は_1_0_と_SHA_256の先頭8桁の整数(self):
-        self.assertRegex(target.content_version(FILES), r"^1\.0\.\d{1,10}$")
-
 
 if __name__ == "__main__":
     unittest.main()
