@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 個人の Ultra 契約がどの会社の契約かの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: Claude でない会社のモデルを無料のアカウントで使ってよいかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [/] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 
 ## ゴール
@@ -53,17 +53,17 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 ### R6 今持っている契約で使う
 
-- 要件: モデルは、今持っている契約(今の Claude の Team 契約と、個人で持っている Ultra 契約)で使い、VS Code のために GitHub Copilot の契約や API キーを足さない。
+- 要件: モデルは、今持っている Claude の契約(今の Team 契約と、個人で持っている Ultra 契約)で使い、VS Code のために GitHub Copilot の契約や API キーを足さない。
 - 決定者: 利用者
 - なぜ: 今の契約が使えないのは嫌だから。
-- 受け入れ条件 R6-1: VS Code の中の Claude のセッションが、今の Claude の Team 契約でサインインして動く。
+- 受け入れ条件 R6-1: VS Code の中の Claude のセッションが、今の Claude の Team 契約か個人の Ultra 契約でサインインして動く。
 
 ### 分けたタスク
 
 ### 決まっていない問い
 
 - どの役割(PL・SE・PG・QA)を、どのモデルで動かすか。
-- 個人の Ultra 契約が、どの会社の契約か(Google AI Ultra か)。
+- Claude でない会社のモデルを、どの契約で使うか(無料のアカウントで足りるか: Codex は無料の ChatGPT のアカウント、Gemini CLI は Google のアカウント)。
 - R6 により、VS Code の組み込みの Claude ハーネス(Copilot か API キーが要る)は使えない。Claude は Anthropic の Claude Code の拡張機能(Team 契約でサインインできる)で動かすことになり、組み込みのセッションどうしの連絡の道具が使えるかが変わる。
 - R2 は、既にある拡張機能(File Change Follower か Agent Live View)と、worktree を VS Code のワークスペースに足す手順で満たせる見込み。
 - R4 で、作られた側のセッション(SE・PG・QA)から PL や別の役割へメッセージを送れるか・エージェントが自分の題名を付けられるかは、資料に無く、手で確かめる。
