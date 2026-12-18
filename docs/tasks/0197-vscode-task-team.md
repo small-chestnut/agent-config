@@ -95,6 +95,15 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ## 設計
 
+### 試した結果
+
+この PC(Claude Code 2.1.325・VS Code の拡張機能 Claude Code 2.1.352)で、2026-12-18 に試した。
+
+1. `claude --bg --name 0197-probe "<文>"` で始めたセッションは、VS Code の Claude Code の Sessions の一覧に、デスクトップアプリのセッションと並んで出て、押すと前の会話が見える。
+2. 背景で動いている間は、会話の画面から送ると「That session is running in the background」と断られる。
+3. `claude stop <id>` で止めた後に、会話の画面で「Try again」を押して送ると、会話の画面がそのセッションを引き取り、返事が来る。
+4. 会話の画面が引き取ったセッションは `ListAgents` に出て、デスクトップアプリのセッションと `SendMessage` で行きも帰りも届く。
+
 ## 実装
 
 ## レビュー
