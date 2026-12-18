@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code に拡張機能を入れてよいか(`python claude/vscode-team-list/install_team_list.py`)[vscode-team-account PG](#local_ddd21a7f-5704-404e-baaa-947ddfcffaec)
+- 利用者待ち: VS Code のウィンドウを読み直し(コマンドパレットの「Developer: Reload Window」)、「チーム」の一覧の画面を見せる [vscode-team-account PG](#local_ddd21a7f-5704-404e-baaa-947ddfcffaec)
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 - [/] 2. 一覧が今のアカウントの会話だけになり、見出しの横にアカウントが出る(依存: 1)(完了条件: 個人のアカウントの VS Code で、会社のアカウントの会話が出ず、個人のアカウントのメールアドレスが見出しの横に出る画像がある)
 - [ ] 3. アカウントを切り替えると一覧も切り替わる(依存: 2)(完了条件: 利用者が VS Code の Claude を別のアカウントにして、見出しと会話が切り替わるのを確かめる)
@@ -100,7 +100,7 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 - 設計との違い: 設計が決めていなかった内部の名前を足した。`desktop_sessions.Store`(フォルダのアカウント・組織・Record)・`select_stores`(今のアカウントのフォルダを選ぶ、ファイルに触らない関数)・`NO_DESKTOP`(lint の B008 のため)・`team_list.projects_dir`(`read_updated` と `read_owner` が同じフォルダを使うため)。`SESSION_ID` は `account.py` に移し、`team_list.py` はそれを使う。`extension.js` は、`TeamTree.account` を `refresh` で決め、`onDidChangeTreeData` で見出しの `description` に入れる。
 - 実行したテスト: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium、327 件)が成功。`python scripts/lint.py` が成功。
 - この PC(個人のアカウント)で `python claude/vscode-team-list/team_list.py` を動かした出力の `account` は `icanflyandfall@gmail.com(Ultra)` で、会社のアカウントの会話(agent-config PL など)は出ない。
-- 未了: 手順 2(VS Code に入れて画像で確かめる)は、利用者の許可待ち。手順 3 は利用者の操作。
+- 手順 2: 利用者の許可を得て `install_team_list.py` で入れた。VS Code の読み直しと画面の画像は、利用者の操作待ち。手順 3 は利用者の操作。
 
 ## レビュー
 
