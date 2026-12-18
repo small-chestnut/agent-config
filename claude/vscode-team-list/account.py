@@ -74,10 +74,10 @@ def read_owner(session_id: str, projects: Path) -> tuple[str, str] | None:
 
 
 def label(account: Account | None) -> str:
-    """一覧の見出しの横に出す名前。`<email> · <組織>(<プラン>)`。個人の組織の既定の名前と空の組織・プランは省く。"""
+    """一覧の見出しの横に出す名前。`<email> · <組織>（<プラン>）`。個人の組織の既定の名前と空の組織・プランは省く。"""
     if account is None:
         return UNREADABLE
     text = account.email
     if account.org_name and account.org_name != f"{account.email}'s Organization":
         text += f" · {account.org_name}"
-    return f"{text}({account.plan})" if account.plan else text
+    return f"{text}（{account.plan}）" if account.plan else text

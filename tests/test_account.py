@@ -17,11 +17,11 @@ def account(email="me@example.com", org_name="会社", plan="Max", uuid="u1", or
 
 class label(unittest.TestCase):
     def test_メールアドレスと組織とプランを出す(self):
-        self.assertEqual(target.label(account()), "me@example.com · 会社(Max)")
+        self.assertEqual(target.label(account()), "me@example.com · 会社（Max）")
 
     def test_個人の組織の既定の名前は省く(self):
         got = target.label(account(org_name="me@example.com's Organization", plan="Ultra"))
-        self.assertEqual(got, "me@example.com(Ultra)")
+        self.assertEqual(got, "me@example.com（Ultra）")
 
     def test_組織もプランも空なら_メールアドレスだけ(self):
         self.assertEqual(target.label(account(org_name="", plan="")), "me@example.com")
