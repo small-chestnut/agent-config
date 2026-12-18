@@ -1,12 +1,14 @@
 # 0204-vscode-team-account VS Code のチーム表示と会話が、どの Claude のアカウントで動くかが分かる
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
+- [ ] 2. 一覧が今のアカウントの会話だけになり、見出しの横にアカウントが出る(依存: 1)(完了条件: 個人のアカウントの VS Code で、会社のアカウントの会話が出ず、個人のアカウントのメールアドレスが見出しの横に出る画像がある)
+- [ ] 3. アカウントを切り替えると一覧も切り替わる(依存: 2)(完了条件: 利用者が VS Code の Claude を別のアカウントにして、見出しと会話が切り替わるのを確かめる)
 
 ## ゴール
 
@@ -43,14 +45,51 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 
 ### ADR
 
+- 0204-1(提案): チームの一覧は、VS Code の Claude が今ログインしているアカウントの会話だけを出し、そのアカウントを見出しに出す。0203-1 の「どのデスクトップアプリの保存ファイルの会話を出すか」を置き換える。
+- 読んだ ADR: 0203-1(保存ファイルを読む作り・読めなければ一覧を止めない)、0201-5(デスクトップアプリの使い勝手を落とさない)、0201-3(並びと印)。
+- 出典: 前提は、2026-12-18 にこの PC で `~/.claude.json`・`%APPDATA%\Claude` と `~/.claude-multi/accounts/Claude-sdtrans` の `claude-code-sessions/*/*/`・`~/.claude/projects/*/*.jsonl` を読んで確かめた(ADR 0204-1 の前提)。
+
 ### 置くファイルと名前・データ
 
+すべて `claude/vscode-team-list/` の下。仕様は `docs/specs/team_list.py.md`(設計のコミットで直した。PG は、直した仕様の「アカウント」の行に合わせる)。
+
+- `account.py`(新しく作る)(R1・R2)。冒頭の説明に、仕様のパスと ADR 0204-1 を書く。
+  - `Account`(`NamedTuple`): `uuid`・`org`・`email`・`plan`(どれも str。`plan` は無ければ空)。
+  - `read_account(config_dir: str | None = None) -> Account | None`: `config_dir`(省くと、環境変数 `CLAUDE_CONFIG_DIR` があればその値、無ければ `~`)の下の `.claude.json` の `oauthAccount` の `accountUuid`・`organizationUuid`・`emailAddress`・`planDisplayName` を読む。ファイルが無い・JSON でない・`accountUuid`・`organizationUuid`・`emailAddress` のどれかが空か文字列でなければ None。
+  - `read_owner(session_id: str, projects: Path) -> tuple[str, str] | None`: `<projects>/*/<session_id>.jsonl` の、`type` が `session-owner` の最後の行の `(accountUuid, organizationUuid)`。ファイルが無い・その行が無い・読めなければ None。ファイルは行ごとに読み、`session-owner` を含まない行は JSON として読まない(記録は数 MB になるため)。
+  - `label(account: Account | None) -> str`: `<email>(<plan>)`(全角の括弧)。`plan` が空なら `<email>`。None なら「アカウントを読めません」。
+- `desktop_sessions.py`(R1)
+  - `read_stores` は、フォルダごとに、`claude-code-sessions/<a>/<o>/` の `(a, o)` も返す。
+  - `read_desktop(live_ids, account: Account | None, roots=desktop_roots)` は、`Desktop`(`NamedTuple`: `records`・`others`)を返す。`account` が None なら、`records` は今の `choose` の結果、`others` は空。`account` があれば、`records` は、`(a, o)` が `(account.uuid, account.org)` のフォルダだけに今の `choose` をかけた結果、`others` は、ほかのフォルダの Record の `cli`(None を除く)の集合。どこで例外が出ても `Desktop([], set())`(今と同じく一覧は止めない)。
+- `team_list.py`(R1・R2)
+  - `build_tree(raws, folder, read_ticket, read_updated=no_updated, desktop=Desktop([], set()), owner=no_owner, account=None)`: `claude agents --json` の行のうち、次で「ほかのアカウント」と決まった行を捨ててから、今までどおりに作る。`account` が None なら捨てない。
+    1. `sessionId` が `desktop.records` のどれかの `cli` なら、今のアカウント。
+    2. 1でなく、`desktop.others` にあれば、ほかのアカウント。
+    3. 1・2でなく、`owner(sessionId)` が None でなく、`(account.uuid, account.org)` と違えば、ほかのアカウント。
+    4. ほかは、今のアカウント(分からない会話は出す)。
+  - 出力に `"account": label(account)` を足す。`error` のときは出さない。
+  - `main` は、`read_account()` を1回読み、`desktop(session_ids(raws), account)` と、`owner` に `read_owner`(`projects` は `read_updated` と同じ所)を渡す。
+- `extension.js`(R2): チームのツリービュー(`createTreeView("agentConfigTeamList", ...)` の `view`)の `description` を、`refresh` で読んだ出力の `account` にする。出力が `error` か読めなければ、空にする。`refresh`(181〜200行目)と `activate` の 691 行目あたりだけを変える。
+- `install_team_list.py`: `SOURCES`(19行目)に `account.py` を足す。
+
 ### 手順
+
+1. 上のとおり実装し、テスト一覧のテストを通す。(R1・R2)
+2. `python claude/vscode-team-list/install_team_list.py` で入れ、VS Code を読み直す。VS Code の Claude が個人のアカウントのとき、一覧の見出しの横に個人のアカウントのメールアドレスが出て、会社のアカウントのデスクトップアプリの会話(例: agent-config PL)が出ないことを、画面の画像で確かめる。(R1-1・R2-1)
+3. R1-2・R2-2(会社のアカウントに切り替えた後)は、VS Code の Claude のログインを切り替えるのが利用者の操作なので、PG が利用者に、VS Code の Claude で `/login` して会社のアカウントにしてもらい、一覧の見出しと会話が切り替わるのを確かめてもらう。確かめた後、元のアカウントに戻すかは利用者が決める。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| medium_test_account: `.claude.json` の `oauthAccount` からアカウントを読む・欠けていれば None・`CLAUDE_CONFIG_DIR` の下を読む | medium | R1-1・R2-1 |
+| medium_test_account: 会話の記録の最後の `session-owner` の行のアカウントを返す・無ければ None | medium | R1-1 |
+| test_account: `label` がメールアドレスとプランを出し、プランが無ければメールアドレスだけ、None なら「アカウントを読めません」 | small | R2-1・R2-2 |
+| test_desktop_sessions: アカウントのフォルダだけを `records` にし、ほかのアカウントのフォルダの会話を `others` にする(アカウントが3つ以上でも) | small | R1-1・R1-2・R1-3 |
+| test_desktop_sessions: アカウントが None なら今までどおり | small | R1 |
+| test_team_list: 1〜4の順で、ほかのアカウントの行を捨てる(デスクトップアプリの会話を VS Code で開いて記録に今のアカウントの `session-owner` が入っても、保存ファイルのアカウントで決まる) | small | R1-1・R1-2・R1-3 |
+| test_team_list: 出力の `account` が `label` の値で、`error` のときは無い | small | R2-1 |
+| medium_test_install_team_list: 入れたフォルダに `account.py` がある | medium | R1 |
 
 ### サブタスクの前提
 

@@ -8,16 +8,21 @@
 - `cwd` か `sessionId` の無い行は捨てる。引数のフォルダの外の行も捨てない。(ADR 0200-2)
 - `claude agents --json` の行(動いている会話)に、デスクトップアプリの保存ファイルの会話のうち、プロセスの止まったものを足す。(ADR 0203-1)
   - 保存ファイルは、動いているプロセスのコマンドラインの `--user-data-dir=<値>` のフォルダの下の `claude-code-sessions/*/*/local_*.json`。同じフォルダの `archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない。
-  - 出すのは、`claude agents --json` の `sessionId` を `cliSessionId` に持つ会話のあるフォルダの会話。そのフォルダが無ければ、`lastActivityAt` の最も新しい会話のある1つのフォルダの会話。
+  - 出すのは、`claude-code-sessions/<accountUuid>/<organizationUuid>/` のうち、今のアカウント(下の「アカウント」)のフォルダの会話。そのうち、`claude agents --json` の `sessionId` を `cliSessionId` に持つ会話のあるフォルダの会話。そのフォルダが無ければ、`lastActivityAt` の最も新しい会話のある1つのフォルダの会話。今のアカウントを読めなければ、全部のフォルダから同じに選ぶ。(ADR 0203-1・0204-1)
   - 足す行は、`cliSessionId` が `claude agents --json` に無い会話で、名前は `title`、状態は `idle`。会話を消した後にまだ話しかけていない会話(`cliSessionId` が無いか `priorCliSessionLeftAt` にある)は、`sessionId` を `desktop:local_<id>` にし、ノードの `openable` を偽にする。
   - 保存ファイルが無い・読めない・形が違うときは、足さずに、`claude agents --json` の行だけで出す。
+- アカウント: 今のアカウントは、`CLAUDE_CONFIG_DIR` があればその下の、無ければ `~` の下の `.claude.json` の `oauthAccount` の `accountUuid` と `organizationUuid` の組(VS Code の Claude と CLI のログイン)。`claude agents --json` の行のうち、ほかのアカウントの行を捨てる。行のアカウントは、次の順で決める。今のアカウントを読めなければ、捨てない。(ADR 0204-1)
+  1. `sessionId` が、上で出すと決めた今のアカウントのフォルダの会話の `cliSessionId` なら、今のアカウント。
+  2. 1でなく、ほかのアカウントのフォルダの会話の `cliSessionId` なら、ほかのアカウント。
+  3. 1・2でなく、会話の記録 `projects/*/<sessionId>.jsonl` の、`type` が `session-owner` の最後の行の `accountUuid` と `organizationUuid` の組が、今のアカウントと違えば、ほかのアカウント。
+  4. ほかは、今のアカウント。
 - 同じ `sessionId` の行が複数あれば、`kind` が `interactive` の行を残す。無ければ最初の行を残す。
 - 行のリポジトリのパスは、`cwd` を区切り(`\` と `/` のどちらも)で分けた要素の並びに、続いた `.claude`・`worktrees` があれば、その前までの要素をつないだもの、無ければ `cwd` そのもの。Windows では大文字と小文字を区別せずに同じリポジトリとみなす。リポジトリの名前は、そのパスの最後のフォルダ名。
 - 名前が `<タスク名> SE`・`<タスク名> PG`・`<タスク名> QA`(タスク名は空白を含んでよい)の形の行は、そのリポジトリのそのタスクのチームの一員。同じタスクに SE の行が複数あれば、最初の1つを SE にし、ほかは PG・QA と同じに扱う。ほかの行のうち、名前に `PL` を含む行はそのリポジトリの PL、ほかはそのリポジトリの「ほかの会話」。
 - タスクの「ステータス: 」と「利用者待ち: 」の行の値(行の頭の `- ` は付いていてもよい)を、チケットから読む。
   - チケットは、SE の行があれば SE の `cwd` の下、無ければリポジトリのパスの下の、`docs/tasks/<タスク名>.md`。無ければ、`docs/tasks/????-<タスク名>.md` に1つだけ合うファイル。どちらも無い・合うファイルが2つ以上・タスク名に `/` か `\` を含む・読めないときは、どちらも空の文字列。
   - 利用者待ちは、値から `[...](...)` のリンクを除き、空白を整え、「なし」なら空の文字列にしたもの。
-- 出力は `{"nodes": [<ノード>]}`。<ノード> は `{"id", "label", "description", "tooltip", "sessionId", "dot", "updatedAt", "expand", "children"}`。`sessionId` は、会話の行ならその id、見出しなら null。`expand` は `expanded`・`collapsed`・`none`(子が無い)。`id` は、会話の行なら `sessionId` から、見出しならリポジトリのパスとタスク名から作り、同じ一覧なら何度出しても変わらない。
+- 出力は `{"nodes": [<ノード>], "account": <アカウントの表示>}`。アカウントの表示は、今のアカウントの `<emailAddress>(<planDisplayName>)`(`planDisplayName` が無ければ `<emailAddress>`)、読めなければ「アカウントを読めません」。(ADR 0204-1)<ノード> は `{"id", "label", "description", "tooltip", "sessionId", "dot", "updatedAt", "expand", "children"}`。`sessionId` は、会話の行ならその id、見出しなら null。`expand` は `expanded`・`collapsed`・`none`(子が無い)。`id` は、会話の行なら `sessionId` から、見出しならリポジトリのパスとタスク名から作り、同じ一覧なら何度出しても変わらない。
 - 並び(ADR 0201-3):
   - 一番上に「ピン留め済み」の見出し(`expanded`)。その下に、全部のリポジトリの SE の行を、タスクの名前の順に並べる。SE の行の説明は、そのリポジトリの PL が1つなら「<PL の名前> の下」、ほかは空。
   - 続いて、PL かチームの一員かほかの会話のあるリポジトリごとに、リポジトリの名前の見出し(`expanded`)。見出しの順は、デスクトップアプリの既定(会話をプロジェクトごとにまとめ、最近の順)と同じに、そのリポジトリの会話の `updatedAt` のうち最も新しいものが新しい順。`updatedAt` が無いリポジトリは後ろに、同じなら名前の順(大文字と小文字を区別しない)。(ADR 0201-3)見出しの下に PL の行(子があれば `expanded`)を並べ、PL が1つなら、その PL の下に、そのリポジトリの PG・QA(タスクの名前の順)とほかの会話の行を並べる。PL が0か2つ以上なら、それらの行は PL と並べて見出しの下に置く。
@@ -34,6 +39,7 @@
 
 - 拡張機能の id は `agent-config.team-list`、表示名は「チーム」。アクティビティバーに「チーム」を足し、ツリービューを1つ出す。TypeScript とビルドは使わない。(ADR 0200-1)
 - ツリービューが見えるようになったときと、見えている間の5秒ごと(見えなくなれば止める)と、見出しの更新ボタンで、拡張機能のフォルダの `team_list.py` を、`python`(無ければ `python3`)で、VS Code で開いた1つ目のフォルダを引数にして(開いていなければ引数なしで)走らせ、出力の `nodes` をそのままツリーにして描き直す。前の読みが終わらないうちは、次を始めない。
+- ツリービューの見出しの横(`description`)に、出力の `account` を出す。出力が `error` か読めなければ、空にする。(ADR 0204-1)
 - 出力が `error` なら、その1行だけを出す。`team_list.py` を動かせなければ、「チームの一覧を読めません: <理由>」の1行だけを出す。
 - 作り直しても、利用者が開閉した行と見出しは、そのままにする(ノードの `id` を `TreeItem.id` にする)。
 - `openable` が偽の行を押すと、「この会話は、消した後にまだ話しかけていません。デスクトップアプリで話しかけてください」を出し、何も開かない。(ADR 0203-1)
