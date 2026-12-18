@@ -1,11 +1,11 @@
-# 0196-multi-model Claude 以外のモデルでも task-team を動かす
+# 0196-multi-model VS Code で Claude とほかのモデルを使い分け、書き換えを追う
 
 ステータス: ヒアリング中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 設計に進めてよいかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d) [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: 設計に進めてよいかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [/] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 
 ## ゴール
