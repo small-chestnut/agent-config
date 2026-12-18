@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 実装レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -155,11 +155,11 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 - R1・R6 は、0196-multi-model で満たした(ADR 0196-1 の前提3・6・7: VS Code の中の Claude Code が今の契約でサインインし、指示とコードの確認が1つのアプリでできた)。このタスクでは手順3で、もう一度確かめる。
 - R5-1: このタスクで作って足す拡張機能は無い(規則の文とフックの文を直すだけ)。
 
-- `claude/skills/task-team-lead/vscode.md`(新しく作る・規則の文・SE が書く): VS Code の中の PL の手順。`start_session`・`get_session`・`list_sessions`・`archive_session` の代わりに、`claude --bg`・`claude agents --json --all`・`claude stop`・`claude rm` を使う手順と、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開く手順(R4・R7・R11・R12、ADR 0197-1)。次を含む。
+- `claude/skills/task-team-lead/vscode.md`(新しく作る・規則の文・SE が書く): VS Code の中の PL の手順。`start_session`・`get_session`・`list_sessions`・`archive_session` の代わりに、`claude --bg`・`claude agents --json`・`claude stop`・`claude rm` を使う手順と、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開く手順(R4・R7・R11・R12、ADR 0197-1)。次を含む。
   - 名前: `--name` に、デスクトップアプリの `title` と同じ `<英語の短い名前> SE`(PG・QA も同じ)を渡し、PL は複数のチームのセッションを、この英語の短い名前で見分ける(R13)。
   - モデルと effort: `--model`・`--effort` で、デスクトップアプリと同じもの(SE・QA は `claude-opus-5-5` の high、PG は `claude-sonnet-5-5` の high)を渡す(ADR 0197-1・0067-1)。
   - permission mode: `--permission-mode auto` で始める。auto は、許可を求めて止まらず、危ないと判断した操作を止めて続ける(拡張機能の README の「Auto, which runs what it judges lower-risk and blocks the rest」)。止められた操作で利用者の許可が要るものは、task-team の今の規則(「利用者待ち」に書いて PL に通知)で利用者に届く(R11-1)。
-  - 進行中か、まだ始めないタスクかの見分け: VS Code では SE が題名を変えられないので、PL は、会話を圧縮したか消した直後に、`claude agents --json --all` で名前が ` SE` で終わるセッションに、タスク名とステータスを `SendMessage` で聞き、その返事で組み立て直す(task-team-lead の SKILL.md 59行目の代わり)(R9・R11)。
+  - 進行中か、まだ始めないタスクかの見分け: VS Code では SE が題名を変えられないので、PL は、会話を圧縮したか消した直後に、`claude agents --json` で名前が ` SE` で終わるセッションに、タスク名とステータスを `SendMessage` で聞き、その返事で組み立て直す(task-team-lead の SKILL.md 59行目の代わり)(R9・R11)。
 - `claude/skills/task-team-lead/SKILL.md` 44行目(「次の場面になったら…読む」の行): 場面に「`start_session` が無い(VS Code の中で動いている): `vscode.md`」を足す。デスクトップアプリで読む量は、この場面の文だけ増える(R9)。
 - `claude/skills/task-team-se/SKILL.md` 119行目(`set_session_title` の行): `set_session_title` が無ければ題名を変えない、を足す(R9)。
 - `claude/skills/task-team/SKILL.md` 31行目(「利用者待ち」の行): `start_session` が無いときは、リンクを書かない(PL が会話の画面にタブを開くため)、を足す(R7・R12)。
@@ -199,4 +199,4 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ## レビュー
 
-- [ ] vscode.md の、SE の worktree と sessionId を取る行・利用者を待つセッションを止めてタブを開く行・圧縮の後に組み立て直す行は `claude agents --json` を使い、設計の「置くファイル」の `claude agents --json --all` と違う。`claude agents --help` では、`--all` が無いと completed のバックグラウンドのセッションが出ない。この PC では、ターンを終えたバックグラウンドのセッション(spike-0196・試し PG・0197-probe、state が done)は `--all` を付けたときだけ出た。ターンを終えて利用者や依頼を待つ SE・PG・QA を、PL が止められず、組み立て直しで見落とすおそれがある。タスクを終えたときに閉じる行は、取る一覧を書いていない。
+- [x] vscode.md の、SE の worktree と sessionId を取る行・利用者を待つセッションを止めてタブを開く行・圧縮の後に組み立て直す行は `claude agents --json` を使い、設計の「置くファイル」の `claude agents --json` と違う。`claude agents --help` では、`--all` が無いと completed のバックグラウンドのセッションが出ない。この PC では、ターンを終えたバックグラウンドのセッション(spike-0196・試し PG・0197-probe、state が done)は `--all` を付けたときだけ出た。ターンを終えて利用者や依頼を待つ SE・PG・QA を、PL が止められず、組み立て直しで見落とすおそれがある。タスクを終えたときに閉じる行は、取る一覧を書いていない。(直した所: 設計の `--all` を消し、vscode.md に合わせた。`--all` は終わったセッションも出し、止めたか終わったセッションには `SendMessage` が届かず、古い SE の行を拾うため。今動いているセッションだけを出す `--json` で足りる。)
