@@ -1,11 +1,11 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 設計レビュー済み
+ステータス: 利用者の操作待ち(拡張機能の入れ直しの許可と、確かめに使う会話の選択)
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: [vscode-team-missing-pl PG](#local_5b948d9c-d31a-45cd-9673-63fa57f49e63) で、拡張機能の入れ直しの許可と、確かめに使う会話の選択を待っている
 - [x] 1. 原因を確かめる(完了条件: 一覧から消えた理由が、測った結果で言える)
 - [x] 2. 設計レビュー(依存: 1)(完了条件: QA が設計を承認する)
 - [/] 3. プロセスの止まった会話がチーム表示に出る(依存: 2)(完了条件: テスト一覧のテストが通り、手順4の確かめで、止まった会話の行が出る)
@@ -99,6 +99,16 @@ PC: Reo-Desktop
 ### サブタスクの前提
 
 ## 実装
+
+実装済み(コミット b5cbeed)。設計どおり。設計と違う所は、`choose` が、動いている会話を持つフォルダが2つ以上あれば、その全部の Record を返す点(設計は1つ。1つの Record の並びで足りるときと結果は同じ)。
+
+- 作ったもの: `desktop_sessions.py`(新)・`team_list.py`(`build_tree` の `desktop`・`main` の `desktop`)・`extension.js`(`openable` が偽の行を押したときの案内)・`install_team_list.py` の `SOURCES`。
+- テスト: テスト一覧の13件を、`tests/test_desktop_sessions.py`・`tests/medium_test_desktop_sessions.py`・`tests/test_team_list.py`・`tests/medium_test_install_team_list.py` に書いた。ほかに、足した行の `openable` が真のとき・足した会話がタブの辞書に入るとき・`read_desktop` が動いている会話のあるフォルダを返すときのテストを足した。
+- 実行: `python -m unittest discover -s tests -p "*test_*.py"` は 292 件すべて成功。`python scripts/lint.py` は指摘 0 件。
+- 手順4の確かめ(この PC で `python -X utf8 claude/vscode-team-list/team_list.py` を走らせた結果):
+  - R1-3: ほかのアカウントの `Roaming\Claude` の会話(`Monthly driver audit` など)は出ない。出たのは動いているデスクトップアプリ(`claude-multi` の Claude-sdtrans)の会話だけ。
+  - R1-1: 今は、保存ファイルの会話の8件すべてのプロセスが動いているので、止まった会話の行が出る所は、まだ確かめていない。
+- 残り: 手順3(拡張機能の入れ直し。VS Code の拡張機能を変えるので、利用者の許可を待つ)と、手順4の止まった会話の行を出す確かめ(利用者に、使っていない会話を1つ選んでもらい、そのプロセスが止まるのを待つ)。
 
 ## レビュー
 
