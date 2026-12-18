@@ -11,8 +11,8 @@
 2. VS Code の拡張機能 Claude Code には、OS の通知を出す設定が無く、会話のタブの点の色(許可を待つと青・隠れたタブで返答を終えるとオレンジ)だけで知らせる。CLI の `preferredNotifChannel` にも Windows の通知を出す値が無い(https://code.claude.com/docs/en/vs-code-guide ・https://code.claude.com/docs/en/vs-code-settings ・https://code.claude.com/docs/en/terminal-config 。2026-12-18 に読んだ)。
 3. フックの `Notification` は許可を約6秒待つと `notification_type: permission_prompt` で、`Stop` は返答を終えると動く。選択肢の質問(`AskUserQuestion`)で動く `Notification` は資料に無いが、`PreToolUse` はそのツールで動く(https://code.claude.com/docs/en/hooks 。2026-12-18 に読んだ)。
 4. 環境変数 `CLAUDE_CODE_ENTRYPOINT` は、デスクトップアプリのセッションで `claude-desktop`、VS Code の会話の画面で `claude-vscode`、`claude --bg` のセッションで `cli` になる(この PC の会話の記録で 2026-12-18 に確かめた)。
-6. VS Code では、PL がバックグラウンドのセッションを `--permission-mode auto` で始め、そのセッションが利用者を待つときは PL に知らせ、PL がそれを止めて会話の画面にタブを開く。動いているバックグラウンドのセッションには、会話の画面から送れない(ADR 0197-1)。
 5. Windows PowerShell 5.1 は、モジュールを入れずに、Windows に入っている WinRT の `ToastNotificationManager` で Windows の通知を出せる(この PC で 2026-12-18 に試した)。
+6. VS Code では、PL がバックグラウンドのセッションを `--permission-mode auto` で始め、そのセッションが利用者を待つときは PL に知らせ、PL がそれを止めて会話の画面にタブを開く。動いているバックグラウンドのセッションには、会話の画面から送れない(ADR 0197-1)。
 
 ## 決めたこと
 
