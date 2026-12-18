@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -199,4 +199,4 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ## レビュー
 
-- [x] vscode.md の、SE の worktree と sessionId を取る行・利用者を待つセッションを止めてタブを開く行・圧縮の後に組み立て直す行は `claude agents --json` を使い、設計の「置くファイル」の `claude agents --json` と違う。`claude agents --help` では、`--all` が無いと completed のバックグラウンドのセッションが出ない。この PC では、ターンを終えたバックグラウンドのセッション(spike-0196・試し PG・0197-probe、state が done)は `--all` を付けたときだけ出た。ターンを終えて利用者や依頼を待つ SE・PG・QA を、PL が止められず、組み立て直しで見落とすおそれがある。タスクを終えたときに閉じる行は、取る一覧を書いていない。(直した所: 設計の `--all` を消し、vscode.md に合わせた。`--all` は終わったセッションも出し、止めたか終わったセッションには `SendMessage` が届かず、古い SE の行を拾うため。今動いているセッションだけを出す `--json` で足りる。)
+- [x] vscode.md の、SE の worktree と sessionId を取る行・利用者を待つセッションを止めてタブを開く行・圧縮の後に組み立て直す行は `claude agents --json` を使い、設計の「置くファイル」の `claude agents --json --all` と違う。`claude agents --help` では、`--all` が無いと completed のバックグラウンドのセッションが出ない。この PC では、ターンを終えたバックグラウンドのセッション(spike-0196・試し PG・0197-probe、state が done)は `--all` を付けたときだけ出た。ターンを終えて利用者や依頼を待つ SE・PG・QA を、PL が止められず、組み立て直しで見落とすおそれがある。タスクを終えたときに閉じる行は、取る一覧を書いていない。(直した所: 設計の `--all` を消し、vscode.md に合わせた。`--all` は終わったセッションも出し、止めたか終わったセッションには `SendMessage` が届かず、古い SE の行を拾うため。今動いているセッションだけを出す `--json` で足りる。)
