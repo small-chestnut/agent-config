@@ -1,6 +1,6 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -114,6 +114,6 @@ PC: Reo-Desktop
 
 ## レビュー
 
-- [x] 設計に、新しいファイル `desktop_sessions.py` を拡張機能に入れる行が無い。`install_team_list.py` の `SOURCES`・仕様 `docs/specs/install_team_list.py.md`・`medium_test_install_team_list.py` のファイルの並びに無いままだと、手順3で入れ直した拡張機能で `team_list.py` が import で落ち、一覧が「チームの一覧を読めません」だけになる。
-- [x] `main` が `read_desktop` を直に呼ぶ設計で、差し替える手立てが無い。`tests/test_team_list.py` の `main` のテスト(`test_引数のフォルダが無くても動き_nodesを出す` は `nodes` が空と確かめる)が、この PC のプロセスと保存ファイルを読んで small でなくなり、止まった会話が足されて落ちる。
-- [x] Nit: `read_stores` の返す `Store` の形が書かれておらず、`Record` の項目の並びに `id` が無い(`team_list.py` の所で後から足している)。
+- [ ] `desktop_sessions.py` の `run_command` が PowerShell の出力を UTF-8 で読むが、Windows PowerShell 5.1 はリダイレクトした出力をコンソールのコードページ(この PC は cp932)で書く。この PC で `'C:\ユーザー\テスト'` を出させて読むと文字化けした。ユーザー名か `--user-data-dir` に日本語を含む PC では、フォルダが見つからず、止まった会話が出ない(R1-1)。
+- [ ] `USER_DATA_DIR` の引用符の無い値 `(\S+)` は空白で切れるが、`ps -axo command=` は引数を引用符で囲まずに出す。macOS の既定のフォルダ `~/Library/Application Support/Claude` は空白を含み、止まった会話が出ない(R1-1)。
+- [ ] Nit: 設計の `choose` の「動いている会話の…ある Record を持つフォルダ」が、1つとも全部とも読める(PG は1つと読んだ)。実装の「全部」が R1-3 と仕様に合う。
