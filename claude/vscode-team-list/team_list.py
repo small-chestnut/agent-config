@@ -13,6 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from desktop_sessions import read_desktop
 from emit_json import emit
 
 TEAM_NAME = re.compile(r"^(?P<task>.+) (?P<role>SE|PG|QA)$")
@@ -122,13 +123,15 @@ def is_empty_session(raw: dict, updated_at: int | None) -> bool:
 
 def node(id_: str, label: str, children: list, expand: str | None = None, *,
          description: str = "", tooltip: str = "", session_id: str | None = None,
-         dot: str | None = None, updated_at: int | None = None, repo: str | None = None) -> dict:
-    """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。repo は、会話の行のリポジトリのパス。"""
+         dot: str | None = None, updated_at: int | None = None, repo: str | None = None,
+         openable: bool = True) -> dict:
+    """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。repo は、会話の行のリポジトリのパス。
+    openable は、押して会話を開けるか(消した後にまだ話しかけていない会話は偽。ADR 0203-1)。"""
     if expand is None:
         expand = "collapsed" if children else "none"
     return {"id": id_, "label": label, "description": description, "tooltip": tooltip,
             "sessionId": session_id, "dot": dot, "updatedAt": updated_at, "repo": repo,
-            "expand": expand, "children": children}
+            "openable": openable, "expand": expand, "children": children}
 
 
 def row_node(raw: dict, children: list, expand: str | None = None, *, description: str = "",
@@ -142,7 +145,16 @@ def row_node(raw: dict, children: list, expand: str | None = None, *, descriptio
         lines.append(BACKGROUND_TIP)
     return node(raw["sessionId"], raw["name"] or raw["sessionId"][:8], children, expand,
                 description=description, tooltip="\n".join(lines), session_id=raw["sessionId"],
-                dot=dot, updated_at=updated_at, repo=repo)
+                dot=dot, updated_at=updated_at, repo=repo, openable=raw.get("openable", True))
+
+
+def stopped_rows(desktop, raws: list) -> list[dict]:
+    """デスクトップアプリの保存ファイルの会話のうち、claude agents --json に無いものを、会話の行にする。
+    まだ話しかけていない会話(cli が None)は、sessionId を `desktop:<保存ファイルの id>` にし、openable を偽にする。(ADR 0203-1)"""
+    live = set(session_ids(raws))
+    return [{"sessionId": rec.cli or f"desktop:{rec.id}", "cwd": rec.cwd, "name": rec.title, "kind": "interactive",
+             "status": "idle", "openable": rec.cli is not None}
+            for rec in desktop if rec.cli not in live]
 
 
 def prepare(raws: list) -> list[dict]:
@@ -220,13 +232,14 @@ class Tree:
         return node(f"repo:{key}", repo["parts"][-1], children, "expanded") if children else None
 
 
-def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated) -> dict:
+def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, desktop=()) -> dict:
     """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書 {"nodes": [...], "tabs": {...}} を作る。
     (ADR 0201-2・0201-3・0201-6)
     開けなかったときに作られた空の会話の行は、出さない。リポジトリの見出しは、そのリポジトリの会話の updatedAt の最も新しいものが新しい順(無ければ後ろ、同じなら名前の順)。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)で、順には使わない。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
-    (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。"""
-    prepared = prepare(raws)
+    (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。
+    desktop は、デスクトップアプリの保存ファイルの会話(desktop_sessions.Record の並び)で、そのうち動いていないものを足す。"""
+    prepared = prepare([*raws, *stopped_rows(desktop, raws)])
     updated = {raw["sessionId"]: read_updated(raw["sessionId"]) for raw in prepared}
     rows = [raw for raw in prepared if not is_empty_session(raw, updated[raw["sessionId"]])]
     repos = group_repos(rows)
@@ -328,12 +341,21 @@ def fetch_agents(run=run_claude) -> list[dict]:
     return data
 
 
-def main(argv: list[str], run=run_claude) -> int:
+def session_ids(raws: list[dict]) -> list[str]:
+    return [r["sessionId"] for r in raws if isinstance(r, dict) and isinstance(r.get("sessionId"), str)]
+
+
+def main(argv: list[str], run=run_claude, desktop=read_desktop) -> int:
     if len(argv) > MAX_ARGV_LENGTH:
         print("使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]", file=sys.stderr)
         return 2
     folder = argv[1] if len(argv) == MAX_ARGV_LENGTH else ""
-    return emit(lambda: build_tree(fetch_agents(run), folder, read_ticket, read_updated), (AgentsError,))
+
+    def compute() -> dict:
+        raws = fetch_agents(run)
+        return build_tree(raws, folder, read_ticket, read_updated, desktop(session_ids(raws)))
+
+    return emit(compute, (AgentsError,))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import helpers
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
+import desktop_sessions
 import team_list
 
 ALPHA = "C:\\work\\alpha"
@@ -318,7 +319,7 @@ class 同じsessionIdの行(unittest.TestCase):
 
 class claudeが失敗したとき(unittest.TestCase):
     def run_main(self, run, argv=("team_list.py", ALPHA)):
-        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run), b"")
+        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run, desktop=lambda ids: []), b"")
         return code, out
 
     def assert_error_line(self, run):
@@ -348,9 +349,71 @@ class claudeが失敗したとき(unittest.TestCase):
         self.assertEqual(calls, [["agents", "--json"]])
 
 
+class プロセスの止まった会話(unittest.TestCase):
+    """デスクトップアプリの保存ファイルの会話(プロセスが止まっていて claude agents に無い)を足す。(ADR 0203-1)"""
+
+    def stored(self, id_, title, cli, cwd=ALPHA):
+        return desktop_sessions.Record(id=id_, title=title, cwd=cwd, cli=cli, last=1)
+
+    def build(self, raws, desktop, read_updated=lambda session_id: team_list.read_updated(session_id, Path("none"))):
+        return team_list.build_tree(raws, "", no_ticket, read_updated, desktop=desktop)["nodes"]
+
+    def test_動いていない保存ファイルの会話を_名前の規則どおりの場所に足し_点はidle(self):
+        nodes = self.build([raw("alpha PL", "pl", status="busy")], [
+            self.stored("local_1", "雑談", "cli-1"), self.stored("local_2", "beta PL", "cli-2", cwd=BETA)])
+        self.assertEqual(outline(nodes), [
+            (0, "alpha", "expanded"), (1, "alpha PL", "expanded"), (2, "雑談", "none"),
+            (0, "beta", "expanded"), (1, "beta PL", "none")])
+        added = find(nodes, "雑談")
+        self.assertEqual((added["sessionId"], added["dot"], added["repo"]), ("cli-1", "idle", ALPHA))
+        self.assertEqual(find(nodes, "beta PL")["dot"], "idle")
+
+    def test_claude_agentsに同じsessionIdがあれば_保存ファイルの会話を足さない(self):
+        nodes = self.build([raw("alpha PL", "cli-1", status="busy")], [self.stored("local_1", "別の名前", "cli-1")])
+        self.assertEqual(outline(nodes), [(0, "alpha", "expanded"), (1, "alpha PL", "none")])
+        self.assertEqual(find(nodes, "alpha PL")["dot"], "gray")
+
+    def test_まだ話しかけていない会話は_desktopのidでopenableが偽_updatedAtはnull(self):
+        nodes = self.build([raw("alpha PL", "pl")], [self.stored("local_1", "消した後", None)],
+                           read_updated=lambda session_id: 5 if session_id == "pl" else team_list.read_updated(session_id, Path("none")))
+        row = find(nodes, "消した後")
+        self.assertEqual((row["sessionId"], row["openable"], row["updatedAt"]), ("desktop:local_1", False, None))
+        self.assertTrue(find(nodes, "alpha PL")["openable"])
+        self.assertTrue(find(nodes, "alpha")["openable"])
+
+    def test_話しかけた会話はopenableが真(self):
+        nodes = self.build([raw("alpha PL", "pl")], [self.stored("local_1", "雑談", "cli-1")])
+        self.assertTrue(find(nodes, "雑談")["openable"])
+
+    def test_保存ファイルの会話が無くても_今までと同じツリー(self):
+        raws = [raw("alpha PL", "pl"), raw("t SE", "se"), raw("雑談", "chat")]
+        plain = team_list.build_tree(raws, "", no_ticket)
+        self.assertEqual(self.build(raws, []), plain["nodes"])
+        self.assertEqual(self.build(raws, ()), plain["nodes"])
+
+    def test_足した会話もタブの名前の辞書に入る(self):
+        built = team_list.build_tree([raw("alpha PL", "pl")], "", no_ticket, desktop=[self.stored("local_1", "雑談", "cli-1")])
+        self.assertEqual(built["tabs"], {"alpha PL": ALPHA, "雑談": ALPHA})
+
+
+class 引数の差し替え(unittest.TestCase):
+    def test_mainはdesktopで渡した関数を_claude_agentsのsessionIdの集まりで呼ぶ(self):
+        calls = []
+
+        def desktop(ids):
+            calls.append(set(ids))
+            return [desktop_sessions.Record(id="local_1", title="止まった会話", cwd=ALPHA, cli="cli-1", last=1)]
+
+        agents = json.dumps([raw("alpha PL", "pl"), raw("雑談", "chat")])
+        code, out, _ = helpers.run_main(
+            lambda: team_list.main(["team_list.py"], run=lambda a: (0, agents, ""), desktop=desktop), b"")
+        self.assertEqual((code, calls), (0, [{"pl", "chat"}]))
+        self.assertIn("止まった会話", [n["label"] for n in walk(json.loads(out)["nodes"])])
+
+
 class 引数(unittest.TestCase):
     def test_引数のフォルダが無くても動き_nodesを出す(self):
-        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", "")), b"")
+        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=lambda ids: []), b"")
         self.assertEqual((code, json.loads(out)), (0, {"nodes": [], "tabs": {}}))
 
     def test_引数が多ければ使い方を標準エラーに出して終了コード2(self):
