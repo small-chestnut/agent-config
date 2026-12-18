@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import helpers
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
+import account as account_module
 import desktop_sessions
 import team_list
 
@@ -32,6 +33,10 @@ def raw(name, session_id, cwd=ALPHA, kind="interactive", status="idle"):
 
 def no_ticket(task, base):
     return "", ""
+
+
+def no_desktop(ids, account):
+    return desktop_sessions.Desktop([], set())
 
 
 def tree(raws, folder="", read_ticket=no_ticket):
@@ -319,7 +324,7 @@ class 同じsessionIdの行(unittest.TestCase):
 
 class claudeが失敗したとき(unittest.TestCase):
     def run_main(self, run, argv=("team_list.py", ALPHA)):
-        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run, desktop=lambda ids: []), b"")
+        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run, desktop=no_desktop, get_account=lambda: None), b"")
         return code, out
 
     def assert_error_line(self, run):
@@ -356,7 +361,7 @@ class プロセスの止まった会話(unittest.TestCase):
         return desktop_sessions.Record(id=id_, title=title, cwd=cwd, cli=cli, last=1)
 
     def build(self, raws, desktop, read_updated=lambda session_id: team_list.read_updated(session_id, Path("none"))):
-        return team_list.build_tree(raws, "", no_ticket, read_updated, desktop=desktop)["nodes"]
+        return team_list.build_tree(raws, "", no_ticket, read_updated, desktop=desktop_sessions.Desktop(list(desktop), set()))["nodes"]
 
     def test_動いていない保存ファイルの会話を_名前の規則どおりの場所に足し_点はidle(self):
         nodes = self.build([raw("alpha PL", "pl", status="busy")], [
@@ -392,29 +397,112 @@ class プロセスの止まった会話(unittest.TestCase):
         self.assertEqual(self.build(raws, ()), plain["nodes"])
 
     def test_足した会話もタブの名前の辞書に入る(self):
-        built = team_list.build_tree([raw("alpha PL", "pl")], "", no_ticket, desktop=[self.stored("local_1", "雑談", "cli-1")])
+        built = team_list.build_tree([raw("alpha PL", "pl")], "", no_ticket, desktop=desktop_sessions.Desktop([self.stored("local_1", "雑談", "cli-1")], set()))
         self.assertEqual(built["tabs"], {"alpha PL": ALPHA, "雑談": ALPHA})
+
+
+ME = account_module.Account(uuid="a1", org="o1", email="me@example.com", org_name="会社", plan="Max")
+
+
+class ほかのアカウントの行(unittest.TestCase):
+    """今のアカウントでない会話の行を捨てる。判断は、デスクトップアプリの会話・会話の記録の持ち主・どちらも無ければ出す、の順。(ADR 0204-1)"""
+
+    def build(self, raws, records=(), others=(), owners=None, account=ME):
+        owners = owners or {}
+        desktop = desktop_sessions.Desktop(list(records), set(others))
+        built = team_list.build_tree(raws, "", no_ticket, desktop=desktop, owner=owners.get, account=account)
+        return [n["label"] for n in walk(built["nodes"]) if n["sessionId"]]
+
+    def stored(self, id_, cli):
+        return desktop_sessions.Record(id=id_, title="止まった", cwd=ALPHA, cli=cli, last=1)
+
+    def test_ほかのアカウントのフォルダの会話は捨て_今のアカウントのフォルダの会話は残す(self):
+        rows = [raw("今", "cli-mine"), raw("他", "cli-other"), raw("不明", "cli-unknown")]
+        got = self.build(rows, records=[self.stored("local_1", "cli-mine")], others=["cli-other"])
+        self.assertEqual(sorted(got), ["不明", "今"])
+
+    def test_デスクトップアプリの会話は_記録に今のアカウントのsession_ownerが入っても_保存ファイルのアカウントで決まる(self):
+        rows = [raw("他", "cli-other")]
+        owners = {"cli-other": ("a1", "o1")}
+        self.assertEqual(self.build(rows, others=["cli-other"], owners=owners), [])
+
+    def test_保存ファイルに無い会話は_記録のsession_ownerが今のアカウントと違えば捨てる(self):
+        rows = [raw("別の組織", "s1"), raw("別のアカウント", "s2"), raw("同じ", "s3"), raw("持ち主が不明", "s4")]
+        owners = {"s1": ("a1", "o2"), "s2": ("a2", "o1"), "s3": ("a1", "o1")}
+        self.assertEqual(sorted(self.build(rows, owners=owners)), ["同じ", "持ち主が不明"])
+
+    def test_アカウントが3つ以上でも_今のアカウントの会話だけが残る(self):
+        rows = [raw("a1", "s1"), raw("a2", "s2"), raw("a3", "s3"), raw("a4", "s4")]
+        owners = {"s1": ("a1", "o1"), "s2": ("a2", "o2"), "s3": ("a3", "o3"), "s4": ("a4", "o4")}
+        for uuid, org, kept in (("a1", "o1", "a1"), ("a3", "o3", "a3"), ("a4", "o4", "a4")):
+            with self.subTest(account=uuid):
+                me = account_module.Account(uuid=uuid, org=org, email="e", org_name="", plan="")
+                self.assertEqual(self.build(rows, owners=owners, account=me), [kept])
+
+    def test_今のアカウントを読めなければ_何も捨てない(self):
+        rows = [raw("他", "cli-other"), raw("別", "s1")]
+        got = self.build(rows, others=["cli-other"], owners={"s1": ("a2", "o2")}, account=None)
+        self.assertEqual(sorted(got), ["他", "別"])
+
+    def test_止まった会話は今のアカウントの保存ファイルの会話として足される(self):
+        got = self.build([], records=[self.stored("local_1", "cli-mine")])
+        self.assertEqual(got, ["止まった"])
+
+
+class 出力のアカウント(unittest.TestCase):
+    def run_main(self, run, get_account):
+        code, out, _ = helpers.run_main(
+            lambda: team_list.main(["team_list.py"], run=run, desktop=no_desktop, get_account=get_account), b"")
+        self.assertEqual(code, 0)
+        return json.loads(out)
+
+    def test_accountは_labelの値(self):
+        got = self.run_main(lambda a: (0, "[]", ""), lambda: ME)
+        self.assertEqual(got["account"], account_module.label(ME))
+
+    def test_アカウントを読めなければ_読めませんと出す(self):
+        self.assertEqual(self.run_main(lambda a: (0, "[]", ""), lambda: None)["account"], "アカウントを読めません")
+
+    def test_errorのときは_accountを出さない(self):
+        got = self.run_main(lambda a: (1, "", "boom"), lambda: ME)
+        self.assertEqual(list(got), ["error"])
+
+    def test_mainは今のアカウントを1回だけ読み_desktopに渡す(self):
+        reads, seen = [], []
+
+        def get_account():
+            reads.append(1)
+            return ME
+
+        def desktop(ids, account):
+            seen.append(account)
+            return desktop_sessions.Desktop([], set())
+
+        helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=desktop,
+                                                get_account=get_account), b"")
+        self.assertEqual((len(reads), seen), (1, [ME]))
 
 
 class 引数の差し替え(unittest.TestCase):
     def test_mainはdesktopで渡した関数を_claude_agentsのsessionIdの集まりで呼ぶ(self):
         calls = []
 
-        def desktop(ids):
+        def desktop(ids, account):
             calls.append(set(ids))
-            return [desktop_sessions.Record(id="local_1", title="止まった会話", cwd=ALPHA, cli="cli-1", last=1)]
+            return desktop_sessions.Desktop(
+                [desktop_sessions.Record(id="local_1", title="止まった会話", cwd=ALPHA, cli="cli-1", last=1)], set())
 
         agents = json.dumps([raw("alpha PL", "pl"), raw("雑談", "chat")])
         code, out, _ = helpers.run_main(
-            lambda: team_list.main(["team_list.py"], run=lambda a: (0, agents, ""), desktop=desktop), b"")
+            lambda: team_list.main(["team_list.py"], run=lambda a: (0, agents, ""), desktop=desktop, get_account=lambda: None), b"")
         self.assertEqual((code, calls), (0, [{"pl", "chat"}]))
         self.assertIn("止まった会話", [n["label"] for n in walk(json.loads(out)["nodes"])])
 
 
 class 引数(unittest.TestCase):
     def test_引数のフォルダが無くても動き_nodesを出す(self):
-        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=lambda ids: []), b"")
-        self.assertEqual((code, json.loads(out)), (0, {"nodes": [], "tabs": {}}))
+        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=no_desktop, get_account=lambda: None), b"")
+        self.assertEqual((code, json.loads(out)), (0, {"nodes": [], "tabs": {}, "account": "アカウントを読めません"}))
 
     def test_引数が多ければ使い方を標準エラーに出して終了コード2(self):
         code, out, err = helpers.run_main(lambda: team_list.main(["team_list.py", "a", "b"]), b"")

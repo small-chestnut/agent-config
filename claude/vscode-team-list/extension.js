@@ -131,6 +131,7 @@ class TeamTree {
     this.changed = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.changed.event;
     this.running = false;
+    this.account = ""; // 見出しの横に出す、今のアカウント。出力が error か読めなければ空(ADR 0204-1)
   }
 
   getTreeItem(element) {
@@ -189,8 +190,10 @@ class TeamTree {
       this.bySession = new Map();
       this.sessionsByTab = new Map();
       this.roots = data.error ? [new vscode.TreeItem(data.error)] : data.nodes.map((node) => this.toItem(node, undefined));
+      this.account = !data.error && typeof data.account === "string" ? data.account : "";
     } catch (error) {
       data = null;
+      this.account = "";
       this.bySession = new Map();
       this.roots = [new vscode.TreeItem(`チームの一覧を読めません: ${error.message}`.split("\n")[0])];
     } finally {
@@ -691,6 +694,7 @@ function activate(context) {
   const view = vscode.window.createTreeView("agentConfigTeamList", { treeDataProvider: tree });
   const changedView = vscode.window.createTreeView("agentConfigChanged", { treeDataProvider: changed });
   changed.view = changedView;
+  tree.onDidChangeTreeData(() => { view.description = tree.account; });
   follower.isUsable = (name) => {
     const id = tree.sessionForTab(name, lastPressed);
     const item = id && tree.bySession.get(id);

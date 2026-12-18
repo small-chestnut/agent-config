@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
+import account as account_module
 import desktop_sessions as target
 
 
@@ -42,7 +43,7 @@ class 保存ファイル(unittest.TestCase):
         (store / f"{id_}.json").write_text(json.dumps(data), encoding="utf-8")
 
     def ids(self, stores):
-        return [sorted(r.id for r in store) for store in stores]
+        return [sorted(r.id for r in store.records) for store in stores]
 
     def test_archived_sessions_idxにある会話とisArchivedの会話を読まない(self):
         store = self.store()
@@ -53,10 +54,12 @@ class 保存ファイル(unittest.TestCase):
         (store / "archived-sessions.idx").write_text(json.dumps({"v": 1, "archived": ["local_idx"]}), encoding="utf-8")
         self.assertEqual(self.ids(target.read_stores([str(self.root)])), [["local_live"]])
 
-    def test_フォルダごとに1つの並びを返す(self):
+    def test_フォルダごとに1つの並びを返し_フォルダのアカウントと組織を添える(self):
         self.write(self.store("a1", "o1"), "local_1")
         self.write(self.store("a2", "o2"), "local_2")
-        self.assertEqual(sorted(self.ids(target.read_stores([str(self.root)]))), [["local_1"], ["local_2"]])
+        stores = target.read_stores([str(self.root)])
+        self.assertEqual(sorted(self.ids(stores)), [["local_1"], ["local_2"]])
+        self.assertEqual(sorted((s.account, s.org) for s in stores), [("a1", "o1"), ("a2", "o2")])
 
     def test_壊れたファイルは飛ばし_idxが無くても読める(self):
         store = self.store()
@@ -71,13 +74,22 @@ class 保存ファイル(unittest.TestCase):
         self.assertEqual(target.read_stores([]), [])
 
     def test_read_desktopは例外が出ても空を返す(self):
-        self.assertEqual(target.read_desktop({"x"}, roots=lambda: {}["x"]), [])
+        self.assertEqual(target.read_desktop({"x"}, None, roots=lambda: {}["x"]), target.Desktop([], set()))
+        me = account_module.Account(uuid="a1", org="o1", email="e", org_name="", plan="")
+        self.assertEqual(target.read_desktop({"x"}, me, roots=lambda: {}["x"]), target.Desktop([], set()))
 
-    def test_read_desktopは動いている会話のあるフォルダの会話を返す(self):
+    def test_read_desktopは動いている会話のあるフォルダの会話を返す_アカウントがNoneなら全部のフォルダから(self):
         self.write(self.store("a1", "o1"), "local_1", cliSessionId="cli-live")
         self.write(self.store("a2", "o2"), "local_2", lastActivityAt=9_999)
-        got = target.read_desktop({"cli-live"}, roots=lambda: [str(self.root)])
-        self.assertEqual([r.id for r in got], ["local_1"])
+        got = target.read_desktop({"cli-live"}, None, roots=lambda: [str(self.root)])
+        self.assertEqual(([r.id for r in got.records], got.others), (["local_1"], set()))
+
+    def test_read_desktopは今のアカウントのフォルダの会話をrecordsに_ほかのアカウントの会話をothersにする(self):
+        self.write(self.store("a1", "o1"), "local_1", cliSessionId="cli-1")
+        self.write(self.store("a2", "o2"), "local_2", cliSessionId="cli-2", lastActivityAt=9_999)
+        me = account_module.Account(uuid="a1", org="o1", email="e", org_name="", plan="")
+        got = target.read_desktop(set(), me, roots=lambda: [str(self.root)])
+        self.assertEqual(([r.id for r in got.records], got.others), (["local_1"], {"cli-2"}))
 
 
 if __name__ == "__main__":

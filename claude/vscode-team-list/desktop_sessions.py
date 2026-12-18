@@ -2,7 +2,7 @@
 
 動いているデスクトップアプリのユーザーデータのフォルダの下の `claude-code-sessions/*/*/local_*.json` を読む。
 保存ファイルは公開された形式でなく、アプリの更新で変わりうるので、読めなければ何も足さない。
-仕様は docs/specs/team_list.py.md。(ADR 0203-1)
+仕様は docs/specs/team_list.py.md。(ADR 0203-1・0204-1)
 """
 import glob
 import json
@@ -10,7 +10,10 @@ import os
 import re
 import subprocess
 from collections.abc import Callable
+from pathlib import Path
 from typing import NamedTuple
+
+from account import Account
 
 TIMEOUT_SECONDS = 30
 SHAPE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError)
@@ -31,6 +34,23 @@ class Record(NamedTuple):
     cwd: str
     cli: str | None
     last: int
+
+
+class Store(NamedTuple):
+    """保存ファイルのフォルダ `claude-code-sessions/<account>/<org>/` 1つ分。"""
+    account: str
+    org: str
+    records: list[Record]
+
+
+class Desktop(NamedTuple):
+    """records は、今のアカウントの会話(アカウントを読めなければ全部のフォルダから選んだ会話)。
+    others は、ほかのアカウントのフォルダの会話の cli(話しかけていない会話は含まない)。"""
+    records: list[Record]
+    others: set[str]
+
+
+NO_DESKTOP = Desktop([], set())  # 何も読めなかったとき・読まないときの値(中身は書き換えない)
 
 
 def run_command(args: list[str]) -> str:
@@ -95,14 +115,14 @@ def read_folder(folder: str) -> list[Record]:
     return records
 
 
-def read_stores(roots: list[str]) -> list[list[Record]]:
-    """`<root>/claude-code-sessions/*/*/` のフォルダごとに、Record の並びを返す。"""
+def read_stores(roots: list[str]) -> list[Store]:
+    """`<root>/claude-code-sessions/<account>/<org>/` のフォルダごとに、Store を返す。"""
     stores = []
     for root in roots:
         pattern = os.path.join(glob.escape(root), "claude-code-sessions", "*", "*")
         for folder in sorted(glob.glob(pattern)):
             if os.path.isdir(folder):
-                stores.append(read_folder(folder))
+                stores.append(Store(Path(folder).parent.name, Path(folder).name, read_folder(folder)))
     return stores
 
 
@@ -115,9 +135,24 @@ def choose(stores: list[list[Record]], live_ids) -> list[Record]:
     return max(nonempty, key=lambda s: max(r.last for r in s)) if nonempty else []
 
 
-def read_desktop(live_ids, roots: Callable[[], list[str]] = desktop_roots) -> list[Record]:
-    """プロセスの止まった会話を含む、今のデスクトップアプリの会話の Record。どこで例外が出ても空。(R3-1)"""
+def select_stores(stores: list[Store], account: Account | None, live_ids) -> Desktop:
+    """今のアカウントのフォルダだけに choose をかけたものを records に、ほかのフォルダの会話の cli を others にする。
+    account が None なら、全部のフォルダに choose をかけ、others は空。(ADR 0204-1)"""
+    if account is None:
+        return Desktop(choose([s.records for s in stores], live_ids), set())
+    mine: list[list[Record]] = []
+    others: set[str] = set()
+    for store in stores:
+        if (store.account, store.org) == (account.uuid, account.org):
+            mine.append(store.records)
+        else:
+            others.update(r.cli for r in store.records if r.cli)
+    return Desktop(choose(mine, live_ids), others)
+
+
+def read_desktop(live_ids, account: Account | None, roots: Callable[[], list[str]] = desktop_roots) -> Desktop:
+    """プロセスの止まった会話を含む、今のアカウントのデスクトップアプリの会話。どこで例外が出ても空。(R3-1)"""
     try:
-        return choose(read_stores(roots()), set(live_ids))
+        return select_stores(read_stores(roots()), account, set(live_ids))
     except SHAPE_ERRORS:  # 保存ファイルの形はアプリの更新で変わりうるので、読めなくても一覧は出す
-        return []
+        return NO_DESKTOP
