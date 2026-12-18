@@ -1,7 +1,7 @@
 {
   "name": "team-list",
   "displayName": "チーム",
-  "description": "task-team のチームの一覧を、デスクトップアプリの左の一覧と同じ並びで左に出し、前に出ている会話のセッションの書き換えを、会話の右に出す。",
+  "description": "task-team のチームの一覧を、デスクトップアプリの左の一覧と同じ並びで左に出し、前に出ている会話のセッションが変えたファイルの一覧と、書き換えの差分を、会話の右に出す。",
   "publisher": "agent-config",
   "version": "0.0.0",
   "engines": { "vscode": "^1.85.0" },
@@ -16,13 +16,15 @@
     },
     "views": {
       "agentConfigTeam": [
-        { "id": "agentConfigTeamList", "name": "チーム" }
+        { "id": "agentConfigTeamList", "name": "チーム" },
+        { "id": "agentConfigChanged", "name": "変えたファイル" }
       ]
     },
     "commands": [
       { "command": "agentConfigTeamList.refresh", "title": "チームの一覧を更新する", "icon": "$(refresh)" },
       { "command": "agentConfigTeamList.open", "title": "会話のタブを開く" },
-      { "command": "agentConfigTeamList.toggleWatch", "title": "会話の書き換えの表示を、止める・また始める" }
+      { "command": "agentConfigTeamList.toggleWatch", "title": "会話の書き換えの表示を、止める・また始める" },
+      { "command": "agentConfigTeamList.openChanged", "title": "変えたファイルの差分を開く" }
     ],
     "menus": {
       "view/title": [
@@ -30,7 +32,8 @@
       ],
       "commandPalette": [
         { "command": "agentConfigTeamList.open", "when": "false" },
-        { "command": "agentConfigTeamList.toggleWatch", "when": "false" }
+        { "command": "agentConfigTeamList.toggleWatch", "when": "false" },
+        { "command": "agentConfigTeamList.openChanged", "when": "false" }
       ]
     }
   }

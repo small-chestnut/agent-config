@@ -1,6 +1,6 @@
 # 0201-follow-chosen-team 話しているセッションの書き換えを、会話の右のエディタに出す
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -11,7 +11,7 @@ PC: Reo-Desktop
 - [x] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある。途中で、話しているチームを自動で出す形に要件が変わった)
 - [x] 4. 話しているチームの書き換えを会話の横に出す形に、設計を作り直す(完了条件: 設計の節と ADR 0201-2 がコミットされている)
 - [x] 5. 会話のタブを切り替えると、そのチームの書き換えが会話の横に出るようにする(依存: 4)(完了条件: 手順1・2が済み、small と medium のテストと lint が通る)
-- [/] 7. 話しているセッションが変えたファイルをフォルダの形で並べ、エディタに緑と赤の差分と関数の道筋を出す(依存: 5)(完了条件: 手順4が済み、small と medium のテストと lint が通る)
+- [x] 7. 話しているセッションが変えたファイルをフォルダの形で並べ、エディタに緑と赤の差分と関数の道筋を出す(依存: 5)(完了条件: 手順4が済み、small と medium のテストと lint が通る)
 - [ ] 6. VS Code で、2つのリポジトリの3つのチームの会話を切り替えて、書き換えが会話の横に出るのを確かめる(依存: 5)(完了条件: 手順3の結果が「実装」の節にある)
 
 ## ゴール
@@ -185,11 +185,21 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 サブタスク5(手順2)。0201-1 の目のボタン・`follow`・`fileChangeFollower` を書く所を全部消し、設計の 0201-2・0201-3 のとおりに作り直した。
 
 - `team_list.py`: 出力を `{"nodes", "tabs"}` にした。並びは「ピン留め済み」(全部の SE)と、リポジトリごとの見出し・PL・PL の下の PG・QA・ほかの会話。ノードに `dot`(`orange`・`gray`・`idle`・null)と `updatedAt`(`read_updated` が、`~/.claude/projects/*/<sessionId>.jsonl` の最終更新時刻をミリ秒で返す)を足し、`tabs` に、会話のタブの名前から cwd を引く辞書を出す。
-- `extension.js`・`package.json`・`resources/blank.svg`: 点を `FileDecorationProvider`(`●`と色)で出し、未読の青を `updatedAt` と既読にした時刻で決め、前に出ている会話の行を `TreeView.reveal`(`getParent` を足した)で選ぶ。前に出ている会話のタブのフォルダを `createFileSystemWatcher` で見張り、書き換わったファイルを、会話のタブの右に、プレビューで・注意を移さずに開き、変わった行を真ん中に出して2秒色を付ける。ステータスバーの目で、止める・また始める。`package.json` に、`activationEvents: onStartupFinished`(一覧が見えていなくても30秒ごとに読み直して見張るため)と、`agentConfigTeamList.toggleWatch` を足し、目のボタンのコマンドとメニューを消した。
+- `extension.js`・`package.json`・`resources/blank.svg`: 点を `FileDecorationProvider`(`●`と色)で出し、未読の青を `updatedAt` と既読にした時刻で決め、前に出ている会話の行を `TreeView.reveal`(`getParent` を足した)で選ぶ。前に出ている会話のタブのフォルダを `createFileSystemWatcher` で見張り、書き換わったファイルを、会話のタブの右に、プレビューで・注意を移さずに開く(サブタスク7で、差分に替えた)。ステータスバーの目で、止める・また始める。`package.json` に、`activationEvents: onStartupFinished`(一覧が見えていなくても30秒ごとに読み直して見張るため)と、`agentConfigTeamList.toggleWatch` を足し、目のボタンのコマンドとメニューを消した。
 - テスト: `tests/test_team_list.py` を、新しい並び・説明・点・`tabs` のテストに書き直し(0201-1 の `follow` と 0200 の並びのテストは消した)、`tests/medium_test_team_list.py` に `read_updated` の5件を足し、`tests/medium_test_install_team_list.py` の .vsix のファイル一覧に `resources/blank.svg` を足した。
 - 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)228 件、すべて成功。`python scripts/lint.py` 成功。`node --check extension.js` と、`vscode` を偽物にして `activate` を動かし、本物の `claude agents --json` で、前に出ているタブの名前から cwd が引かれ、そのフォルダを見張り始め、点が付くことを確かめた。VS Code の中では、まだ動かしていない(手順6)。
 - 設計が決めていなかったので、こうした: 「ピン留め済み」の見出しは SE が1つも無ければ出さない。リポジトリの見出しは、SE しか無くて出す行が無ければ出さない。会話の行のアイコンは、`resourceUri` を付けるとファイルのアイコンが付くので、透明な `blank.svg` にした(行の頭に、アイコンの幅の空きができる。手順6で見る)。止めたときも、ステータスバーに `$(eye-closed)` を出す(出さないと、また始められない)。タイマー・ファイルの中身の覚えは、フォルダを替えたら捨てる。`team_list.py` は、チケットの「ステータス」を、もう一覧に出さないが、読む関数はそのまま。
 - 設計への問い(会話のタブの名前が長いと、同じタスクの SE・PG・QA のタブの名前が同じになる)は、SE の答えのとおり、`TeamTree.sessionForTab` で決める: 合う行が1つならそれ、2つ以上なら利用者が最後に押した行、無ければ SE の行(ピン留め済みの下)、どれも無ければ行を選ばず既読にもしない。最後に押した行は `extension.js` が覚える。
+
+サブタスク7(手順4・R14-8)。変えたファイルの一覧と、始めたときとの差分を足した。
+
+- `changed_files.py`(新しい): `python changed_files.py <フォルダ>` が、`git merge-base HEAD <既定のブランチ>` を始めたときとして、`git diff --numstat -z --no-renames --relative <始めたとき>` と `git ls-files -z --others --exclude-standard` から、フォルダの形のツリーと合計の JSON を出す。git のフォルダでないなどは `{"error"}`。
+- `emit_json.py`(新しい): `team_list.py` と `changed_files.py` の、結果を UTF-8 の JSON 1行で出し、`error` を出す終わりの所が同じになり、`scripts/lint.py` の重複の検査に当たったので、1つにまとめた。
+- `extension.js`・`package.json`: 「チーム」の下に、2つ目のツリービュー「変えたファイル」(`agentConfigChanged`)を足した。見出しの説明は「<タブの名前> <件数>件 +<足した行> −<消した行>」、見張っていないときは「会話のタブを開くと、…」の1行。見張るフォルダが変わったときと、ファイルが書き換わったとき(1秒待ってまとめる。消えたときも)に `changed_files.py` を走らせて描き直す。書き換わったファイルは `vscode.diff`(左は、`TextDocumentContentProvider`(`agent-config-base`)が `git show <始めたとき>:./<相対パス>` で返す。新しいファイルは空)で、会話のタブの右に、注意を移さずにプレビューで開き、右側の選択を変わった行の先頭に置いて真ん中に出す。「変えたファイル」のそのファイルの行を `reveal` で選ばれた色にする(一覧に無ければ、読み直してから。一覧が見えていなければしない)。ファイルの行を押しても、同じに開く。前の2秒の色付けは消した。
+- インストール: `install_team_list.py` の `SOURCES` に `changed_files.py` と `emit_json.py` を足した(設計に無かったが、無いと入れた拡張機能が `changed_files.py` を動かせない)。仕様 `docs/specs/install_team_list.py.md` の「拡張機能のファイル」の行は、SE に直してもらう。
+- テスト: `tests/test_changed_files.py`(small 14件)、`tests/medium_test_changed_files.py`(medium 7件。一時フォルダの本物の git で、ブランチを切って変えたファイル・新しいファイル・作業ツリーの変更・ignore・バイナリ・サブフォルダ・日本語の名前・git でないフォルダ・行の数え方)を足し、`tests/medium_test_install_team_list.py` の .vsix のファイル一覧を直した。
+- 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)251 件、すべて成功。`python scripts/lint.py` 成功(重複 0)。`node --check extension.js` と、`vscode` を偽物にして `activate` を動かし、本物の `claude agents --json` と `changed_files.py` で、タブの名前から見張るフォルダが決まり、「変えたファイル」に27件のフォルダの形の木と見出しの説明が出て、ファイルが書き換わると、`vscode.diff` が会話のタブの右の列(`viewColumn` 2)に、左を `agent-config-base`・右をそのファイルで呼ばれ、その行が `reveal` されることを確かめた。VS Code の中では、まだ動かしていない(手順6)。
+- 設計が決めていなかったので、こうした: 新しいファイルは、`ls-files` の行の数。消されたファイルは `numstat` に出るので「変えたファイル」に並ぶが、押しても差分は開かない(右側のファイルが無いため)。行を押したとき・前の中身が無いときは、選択を置かない(前の中身が無ければ、先頭に置く)。差分が開いたあとの選択は、右側のエディタが見つかるまで最大 0.3 秒待つ。
 
 ### 利用者と確かめた結果(手順3・途中)
 

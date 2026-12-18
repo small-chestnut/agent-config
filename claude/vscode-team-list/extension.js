@@ -1,6 +1,7 @@
-// VS Code の左に、チームの一覧を出し、前に出ている会話のセッションの書き換えを、会話の右のエディタに出す拡張機能。
-// 並びと点の分かれ道は、同じフォルダの team_list.py が出すツリー(JSON)に全部ある。ここは、そのツリーを描くだけ。
-// 仕様は docs/specs/team_list.py.md。(ADR 0200-1・0200-2・0201-2・0201-3)
+// VS Code の左に、チームの一覧と、話しているセッションが変えたファイルの一覧を出し、
+// 前に出ている会話のセッションの書き換えを、会話の右のエディタに、始めたときとの差分で出す拡張機能。
+// 並びと点の分かれ道は、同じフォルダの team_list.py が、変えたファイルの木は changed_files.py が出す JSON に全部ある。
+// ここは、それを描くだけ。仕様は docs/specs/team_list.py.md・changed_files.py.md。(ADR 0200-1・0200-2・0201-2・0201-3・0201-4)
 const vscode = require("vscode");
 const path = require("path");
 const { execFile } = require("child_process");
@@ -12,7 +13,9 @@ const CHAT_VIEW_TYPE = "claudeVSCodePanel";
 const DECORATION_SCHEME = "agent-config-team";
 const PINNED_ID = "pinned"; // team_list.py の「ピン留め済み」の見出しの id
 const DEBOUNCE_MS = 150;
-const HIGHLIGHT_MS = 2000;
+const CHANGED_REFRESH_MS = 1000;
+const BASE_SCHEME = "agent-config-base";
+const NO_CHAT_MESSAGE = "会話のタブを開くと、そのセッションが変えたファイルが並びます";
 const MAX_REMEMBERED_FILES = 200;
 const EXPAND = {
   none: vscode.TreeItemCollapsibleState.None,
@@ -33,17 +36,20 @@ function runPython(python, args) {
   });
 }
 
-// python を動かして、team_list.py の出力を読む。python が無ければ python3。
-async function loadTree(script, folder) {
-  const args = folder ? [script, folder] : [script];
+// python でスクリプトを動かして、その出力(JSON)を読む。python が無ければ python3。
+async function runScript(script, args) {
   let stdout;
   try {
-    stdout = await runPython("python", args);
+    stdout = await runPython("python", [script, ...args]);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    stdout = await runPython("python3", args);
+    stdout = await runPython("python3", [script, ...args]);
   }
   return JSON.parse(stdout);
+}
+
+function loadTree(script, folder) {
+  return runScript(script, folder ? [folder] : []);
 }
 
 // ---- 書き換えの見張りの、純粋な決まり ----
@@ -55,21 +61,19 @@ function isSkipped(parts) {
   return lower.some((p, i) => p === ".claude" && lower[i + 1] === "worktrees");
 }
 
-// 前の中身と今の中身で、最初に違う行から最後に違う行まで(0 始まり)。前の中身が無ければ先頭
-function changedLines(before, after) {
-  if (before === undefined) return { start: 0, end: 0 };
+// 前の中身と今の中身で、最初に違う行(0 始まり)。前の中身が無ければ先頭
+function firstChangedLine(before, after) {
+  if (before === undefined) return 0;
   const a = before.split("\n");
   const b = after.split("\n");
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length - 1;
-  let endB = b.length - 1;
-  while (endA >= start && endB >= start && a[endA] === b[endB]) {
-    endA--;
-    endB--;
-  }
-  const last = b.length - 1;
-  return { start: Math.min(start, last), end: Math.max(Math.min(endB, last), Math.min(start, last)) };
+  let line = 0;
+  while (line < a.length && line < b.length && a[line] === b[line]) line++;
+  return Math.min(line, b.length - 1);
+}
+
+// フォルダからの相対パス(区切りは /)
+function relativePath(folder, uri) {
+  return path.relative(folder, uri.fsPath).split(path.sep).join("/");
 }
 
 // 前に出ているタブが会話のタブなら、その名前(末尾の空白を除く)とグループの列
@@ -193,28 +197,163 @@ class Dots {
   }
 }
 
-// ---- 前に出ている会話のセッションの書き換えを、会話のタブの右に開く ----
+// ---- 話しているセッションが変えたファイルの一覧 ----
+
+class ChangedTree {
+  constructor(script, getName) {
+    this.script = script;
+    this.getName = getName; // 見張っている会話のタブの名前
+    this.view = null;
+    this.folder = null; // 見張るフォルダ
+    this.base = null; // タスクを始めたときのコミット
+    this.roots = [new vscode.TreeItem(NO_CHAT_MESSAGE)];
+    this.byPath = new Map(); // フォルダからの相対パス → ファイルの TreeItem
+    this.totals = { count: 0, added: 0, removed: 0 };
+    this.changed = new vscode.EventEmitter();
+    this.onDidChangeTreeData = this.changed.event;
+    this.current = Promise.resolve();
+    this.next = null;
+    this.nextFolder = null;
+  }
+
+  getTreeItem(element) {
+    return element;
+  }
+
+  getChildren(element) {
+    return element ? element.children : this.roots;
+  }
+
+  getParent(element) {
+    return element.parent;
+  }
+
+  toItem(node, parent) {
+    const isFolder = Array.isArray(node.children);
+    const item = new vscode.TreeItem(node.label, isFolder ? EXPAND.expanded : EXPAND.none);
+    item.id = `changed:${node.path}`;
+    item.parent = parent;
+    item.resourceUri = vscode.Uri.file(path.join(this.folder, ...node.path.split("/")));
+    if (isFolder) {
+      item.children = node.children.map((child) => this.toItem(child, item));
+    } else {
+      item.description = `+${node.added} −${node.removed}`;
+      item.command = { command: "agentConfigTeamList.openChanged", title: "差分を開く", arguments: [node.path] };
+      this.byPath.set(node.path, item);
+    }
+    return item;
+  }
+
+  // 見張るフォルダが変わった。null なら、見張っていない
+  setFolder(folder) {
+    this.folder = folder;
+    this.base = null;
+    this.byPath = new Map();
+    this.roots = folder ? [] : [new vscode.TreeItem(NO_CHAT_MESSAGE)];
+    this.totals = { count: 0, added: 0, removed: 0 };
+    this.render();
+    if (folder) this.refresh(folder);
+  }
+
+  // 見出しの説明。見張っていないときや、読めていないときは空
+  describe() {
+    const { count, added, removed } = this.totals;
+    this.view.description = this.folder && this.base ? `${this.getName()} ${count}件 +${added} −${removed}` : "";
+  }
+
+  // 説明と木を描き直す(木を描き直すと、利用者が閉じたフォルダも開き直るので、変わったときだけ)
+  render() {
+    this.describe();
+    this.changed.fire();
+  }
+
+  // changed_files.py を走らせて描き直す。前の読みが終わってから走り、まだ始まっていない読みがあれば、それに相乗りする
+  refresh(folder) {
+    if (this.next && this.nextFolder === folder) return this.next;
+    const task = this.current.then(() => {
+      this.next = null;
+      return this.run(folder);
+    });
+    this.next = task;
+    this.nextFolder = folder;
+    this.current = task.catch(() => undefined);
+    return task;
+  }
+
+  async run(folder) {
+    let data;
+    try {
+      data = await runScript(this.script, [folder]);
+    } catch (error) {
+      data = { error: `変えたファイルを読めません: ${error.message}`.split("\n")[0] };
+    }
+    if (this.folder !== folder) return; // 読んでいる間に、見張るフォルダが替わった
+    this.byPath = new Map();
+    if (data.error) {
+      this.base = null;
+      this.roots = [new vscode.TreeItem(data.error)];
+    } else {
+      this.base = data.base;
+      this.roots = data.nodes.map((node) => this.toItem(node, undefined));
+      this.totals = { count: this.byPath.size, added: data.added, removed: data.removed };
+    }
+    this.render();
+  }
+
+  // 差分の左(始めたときの中身)を決めるコミット。まだ読んでいなければ読む。読めなければ null
+  async baseFor(folder) {
+    if (this.folder === folder && !this.base) await this.refresh(folder);
+    return this.folder === folder ? this.base : null;
+  }
+
+  // 書き換わったファイルの行を、選ばれた色にする。一覧に無ければ、読み直してから。見えていない一覧は、見せない
+  async revealFile(rel) {
+    let item = this.byPath.get(rel);
+    if (!item && this.folder) {
+      await this.refresh(this.folder);
+      item = this.byPath.get(rel);
+    }
+    if (item && this.view.visible) {
+      this.view.reveal(item, { select: true, focus: false }).then(undefined, () => undefined);
+    }
+  }
+}
+
+// 差分の左: タスクを始めたときの中身。新しいファイルは空
+class BaseContent {
+  provideTextDocumentContent(uri) {
+    const { folder, base, rel } = JSON.parse(uri.query);
+    return new Promise((resolve) => {
+      execFile("git", ["-c", "core.quotepath=false", "show", `${base}:./${rel}`],
+        { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 20000, windowsHide: true },
+        (error, stdout) => resolve(error ? "" : stdout));
+    });
+  }
+}
+
+// ---- 前に出ている会話のセッションの書き換えを、会話のタブの右に、差分で開く ----
 
 class ChatFollower {
-  constructor() {
+  constructor(changed) {
+    this.changedTree = changed;
     this.tabs = {}; // 会話のタブの名前 → フォルダ(見分けられなければ null)
     this.chat = null; // 最後に前に出た会話のタブ { name, column }
     this.folder = null; // 見張るフォルダ(見張らないなら null)
     this.paused = false;
     this.watcher = null;
     this.timers = new Map(); // ファイル → まとめて待つタイマー
+    this.refreshTimer = null; // 変えたファイルの一覧を読み直すタイマー
     this.contents = new Map(); // ファイル → 前に開いたときの中身
-    this.highlights = new Map(); // ファイル → 色を消すタイマー
-    this.highlight = vscode.window.createTextEditorDecorationType({
-      isWholeLine: true,
-      backgroundColor: new vscode.ThemeColor("editor.findMatchHighlightBackground"),
-    });
     this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
     this.status.command = "agentConfigTeamList.toggleWatch";
   }
 
   setTabs(tabs) {
     this.tabs = tabs;
+  }
+
+  get name() {
+    return this.chat ? this.chat.name : "";
   }
 
   // 前に出ているタブが会話のタブなら、見張るフォルダを引き直す。会話のタブでなければ変えない
@@ -230,6 +369,7 @@ class ChatFollower {
     if (folder !== this.folder) {
       this.stop();
       this.folder = folder;
+      this.changedTree.setFolder(folder);
     }
     if (this.folder && !this.paused && !this.watcher) this.start(this.folder);
     this.showStatus();
@@ -237,8 +377,10 @@ class ChatFollower {
 
   start(folder) {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), "**/*"));
-    const onChange = (uri) => this.schedule(folder, uri);
-    this.watcher = vscode.Disposable.from(watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange));
+    const onChange = (uri) => this.schedule(folder, uri, true);
+    this.watcher = vscode.Disposable.from(
+      watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange),
+      watcher.onDidDelete((uri) => this.schedule(folder, uri, false)));
   }
 
   stop() {
@@ -246,6 +388,7 @@ class ChatFollower {
     this.watcher = null;
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
+    clearTimeout(this.refreshTimer);
     this.contents.clear();
   }
 
@@ -267,10 +410,13 @@ class ChatFollower {
     this.status.show();
   }
 
-  // ファイルごとに DEBOUNCE_MS 待って、まとめる
-  schedule(folder, uri) {
+  // ファイルごとに DEBOUNCE_MS 待って開き、変えたファイルの一覧は CHANGED_REFRESH_MS 待って、まとめて読み直す
+  schedule(folder, uri, open) {
     const parts = path.relative(folder, uri.fsPath).split(path.sep);
     if (parts[0] === ".." || isSkipped(parts)) return;
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => this.changedTree.refresh(folder), CHANGED_REFRESH_MS);
+    if (!open) return;
     clearTimeout(this.timers.get(uri.fsPath));
     this.timers.set(uri.fsPath, setTimeout(() => {
       this.timers.delete(uri.fsPath);
@@ -278,6 +424,7 @@ class ChatFollower {
     }, DEBOUNCE_MS));
   }
 
+  // 書き換わったファイル。前に開いたときの中身と違えば、差分で開き、最初に違う行を真ん中に出す
   async open(uri) {
     try {
       if ((await vscode.workspace.fs.stat(uri)).type & vscode.FileType.Directory) return;
@@ -287,15 +434,51 @@ class ChatFollower {
       const before = this.contents.get(key);
       this.remember(key, text);
       if (before === text) return;
-      const { start, end } = changedLines(before, text);
-      const range = new vscode.Range(start, 0, end, 0);
-      const editor = await vscode.window.showTextDocument(document, {
-        viewColumn: this.chat.column + 1, preserveFocus: true, preview: true,
-      });
-      editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
-      this.flash(key, editor, range);
+      await this.show(uri, firstChangedLine(before, text));
     } catch (error) {
       // 開けないファイル(バイナリ・消えたファイルなど)は飛ばす
+    }
+  }
+
+  // 「変えたファイル」の行を押したとき
+  async openFile(rel) {
+    if (!this.folder) return;
+    try {
+      await this.show(vscode.Uri.file(path.join(this.folder, ...rel.split("/"))), undefined);
+    } catch (error) {
+      // 消えたファイルなど
+    }
+  }
+
+  // タスクを始めたときの中身との差分を、会話のタブのグループの右に、注意を移さずにプレビューで開く。
+  // git で始めたときが分からなければ、ファイルをそのまま開く
+  async show(uri, line) {
+    const folder = this.folder;
+    const column = this.chat ? this.chat.column + 1 : vscode.ViewColumn.Beside;
+    const base = await this.changedTree.baseFor(folder);
+    const options = { viewColumn: column, preserveFocus: true, preview: true };
+    if (base) {
+      const rel = relativePath(folder, uri);
+      const left = vscode.Uri.from({ scheme: BASE_SCHEME, path: `/${rel}`, query: JSON.stringify({ folder, base, rel }) });
+      await vscode.commands.executeCommand("vscode.diff", left, uri, `${path.basename(uri.fsPath)}(タスクを始めたときから)`, options);
+      this.changedTree.revealFile(rel);
+    } else {
+      await vscode.window.showTextDocument(uri, options);
+    }
+    if (line !== undefined) await this.placeCursor(uri, line);
+  }
+
+  // 開いたファイルの側のエディタの選択を、変わった行の先頭に置き、真ん中に出す(エディタの上の道筋に、どの関数の中かが出る)
+  async placeCursor(uri, line) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString());
+      if (editor) {
+        const position = new vscode.Position(line, 0);
+        editor.selection = new vscode.Selection(position, position);
+        editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
   }
 
@@ -305,24 +488,8 @@ class ChatFollower {
     if (this.contents.size > MAX_REMEMBERED_FILES) this.contents.delete(this.contents.keys().next().value);
   }
 
-  // 変わった行に、HIGHLIGHT_MS だけ色を付ける
-  flash(key, editor, range) {
-    clearTimeout(this.highlights.get(key));
-    editor.setDecorations(this.highlight, [range]);
-    this.highlights.set(key, setTimeout(() => {
-      this.highlights.delete(key);
-      try {
-        editor.setDecorations(this.highlight, []);
-      } catch (error) {
-        // 閉じたエディタ
-      }
-    }, HIGHLIGHT_MS));
-  }
-
   dispose() {
     this.stop();
-    for (const timer of this.highlights.values()) clearTimeout(timer);
-    this.highlight.dispose();
     this.status.dispose();
   }
 }
@@ -331,8 +498,11 @@ function activate(context) {
   const script = path.join(context.extensionPath, "team_list.py");
   const tree = new TeamTree(vscode.Uri.joinPath(context.extensionUri, "resources", "blank.svg"));
   const dots = new Dots();
-  const follower = new ChatFollower();
+  const changed = new ChangedTree(path.join(context.extensionPath, "changed_files.py"), () => follower.name);
+  const follower = new ChatFollower(changed);
   const view = vscode.window.createTreeView("agentConfigTeamList", { treeDataProvider: tree });
+  const changedView = vscode.window.createTreeView("agentConfigChanged", { treeDataProvider: changed });
+  changed.view = changedView;
   const readAt = new Map(); // sessionId → そのセッションを既読にした時刻
   let lastPressed = null; // 利用者が一覧で最後に押した行の sessionId
   let started = false;
@@ -360,11 +530,13 @@ function activate(context) {
       for (const id of tree.bySession.keys()) readAt.set(id, Date.now());
     }
     follower.update();
+    changed.describe();
     syncForeground();
     dots.update(tree.bySession, readAt);
   };
   const onTabChange = () => {
     follower.update();
+    changed.describe();
     syncForeground();
     dots.update(tree.bySession, readAt);
   };
@@ -377,7 +549,9 @@ function activate(context) {
   };
   context.subscriptions.push(
     view,
+    changedView,
     follower,
+    vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, new BaseContent()),
     vscode.window.registerFileDecorationProvider(dots),
     view.onDidChangeVisibility(sync),
     vscode.window.tabGroups.onDidChangeTabs(onTabChange),
@@ -390,11 +564,13 @@ function activate(context) {
       return vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + sessionId));
     }),
     vscode.commands.registerCommand("agentConfigTeamList.toggleWatch", () => follower.toggle()),
+    vscode.commands.registerCommand("agentConfigTeamList.openChanged", (rel) => follower.openFile(rel)),
     { dispose: () => clearInterval(timer) },
   );
+  changed.render();
   sync();
 }
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, isSkipped, changedLines, tabTitle };
+module.exports = { activate, deactivate, isSkipped, firstChangedLine, tabTitle };

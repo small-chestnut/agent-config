@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from emit_json import emit
+
 TEAM_NAME = re.compile(r"^(?P<task>.+) (?P<role>SE|PG|QA)$")
 STATUS_LINE = re.compile(r"^\s*(?:-\s*)?ステータス:\s*(.*)$")
 WAITING_LINE = re.compile(r"^\s*(?:-\s*)?利用者待ち:\s*(.*)$")
@@ -322,15 +324,8 @@ def main(argv: list[str], run=run_claude) -> int:
     if len(argv) > MAX_ARGV_LENGTH:
         print("使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]", file=sys.stderr)
         return 2
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
     folder = argv[1] if len(argv) == MAX_ARGV_LENGTH else ""
-    try:
-        result = build_tree(fetch_agents(run), folder, read_ticket, read_updated)
-    except AgentsError as e:
-        result = {"error": " ".join(str(e).split())}
-    print(json.dumps(result, ensure_ascii=False))
-    return 0
+    return emit(lambda: build_tree(fetch_agents(run), folder, read_ticket, read_updated), (AgentsError,))
 
 
 if __name__ == "__main__":
