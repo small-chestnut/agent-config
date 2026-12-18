@@ -18,6 +18,12 @@ const BASE_SCHEME = "agent-config-base";
 const PENDING_KEY = "pendingOpen"; // 別のリポジトリの会話を開くために、ウィンドウのフォルダを入れ替えている間の覚え書き(ADR 0201-6)
 const PENDING_TTL_MS = 60000;
 const SHOW_TEAM_VIEW = "workbench.view.extension.agentConfigTeam"; // 左に「チーム」を出す
+const FOCUS_GROUP_COMMANDS = [
+  "workbench.action.focusFirstEditorGroup", "workbench.action.focusSecondEditorGroup",
+  "workbench.action.focusThirdEditorGroup", "workbench.action.focusFourthEditorGroup",
+  "workbench.action.focusFifthEditorGroup", "workbench.action.focusSixthEditorGroup",
+  "workbench.action.focusSeventhEditorGroup", "workbench.action.focusEighthEditorGroup",
+];
 const NO_CHAT_MESSAGE = "会話のタブを開くと、そのセッションが変えたファイルが並びます";
 const MAX_REMEMBERED_FILES = 200;
 const EXPAND = {
@@ -101,10 +107,14 @@ function relativePath(folder, uri) {
 }
 
 // 前に出ているタブが会話のタブなら、その名前(末尾の空白を除く)とグループの列
+function isChatTab(tab) {
+  const input = tab && tab.input;
+  return input instanceof vscode.TabInputWebview && String(input.viewType).endsWith(CHAT_VIEW_TYPE);
+}
+
 function chatTab() {
   const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-  const input = tab && tab.input;
-  if (!(input instanceof vscode.TabInputWebview) || !String(input.viewType).endsWith(CHAT_VIEW_TYPE)) return null;
+  if (!isChatTab(tab)) return null;
   return { name: tab.label.replace(/\s+$/, ""), column: tab.group.viewColumn };
 }
 
@@ -531,14 +541,75 @@ function inWindowRepo(repo) {
   return Boolean(first) && isInside(first, repo);
 }
 
-// 別のリポジトリの会話の行を押した。開く会話と並べ替えた後のフォルダの並びを覚え、ウィンドウのフォルダを入れ替える。
+// 会話のタブのあるグループの番号(前に出ている会話のタブのグループを先に。無ければ null)
+function chatColumn() {
+  const groups = vscode.window.tabGroups.all;
+  const group = groups.find((g) => isChatTab(g.activeTab)) || groups.find((g) => g.tabs.some(isChatTab));
+  return group ? group.viewColumn : null;
+}
+
+// 入れ替える前の画面の形: エディタのグループの並び・会話のタブのグループの番号・
+// ほかのグループごとに、開いていたテキストのファイル(差分は左右の URI)と前に出ていたもの。(ADR 0201-6)
+async function captureScreen() {
+  const column = chatColumn();
+  const groups = [];
+  for (const group of vscode.window.tabGroups.all) {
+    if (group.viewColumn === column) continue;
+    const items = [];
+    let active = null;
+    for (const tab of group.tabs) {
+      const input = tab.input;
+      let item = null;
+      if (input instanceof vscode.TabInputText) item = { uri: input.uri.toString() };
+      else if (input instanceof vscode.TabInputTextDiff) {
+        item = { original: input.original.toString(), uri: input.modified.toString(), label: tab.label };
+      }
+      if (!item) continue;
+      if (tab === group.activeTab) active = items.length;
+      items.push(item);
+    }
+    if (items.length) groups.push({ column: group.viewColumn, items, active });
+  }
+  const layout = await vscode.commands.executeCommand("vscode.getEditorLayout");
+  return { layout, chatColumn: column, groups };
+}
+
+// 覚えた画面の形を戻す: 左に「チーム」・グループの並び・各グループのファイル(前に出ていたものを最後に開く)。
+// 1つ戻せなくても、残りは戻す
+async function restoreScreen(screen) {
+  const attempt = async (step) => {
+    try {
+      await step();
+    } catch (error) {
+      // 消えたファイルなど
+    }
+  };
+  await attempt(() => vscode.commands.executeCommand(SHOW_TEAM_VIEW));
+  if (!screen) return;
+  if (screen.layout) await attempt(() => vscode.commands.executeCommand("vscode.setEditorLayout", screen.layout));
+  for (const group of screen.groups || []) {
+    const options = { viewColumn: group.column, preview: false, preserveFocus: true };
+    const order = group.items.map((item, i) => [item, i]).sort((a, b) => (a[1] === group.active) - (b[1] === group.active));
+    for (const [item] of order) {
+      await attempt(() => (item.original
+        ? vscode.commands.executeCommand("vscode.diff", vscode.Uri.parse(item.original), vscode.Uri.parse(item.uri), item.label, options)
+        : vscode.window.showTextDocument(vscode.Uri.parse(item.uri), options)));
+    }
+  }
+  // 会話は、前に会話のタブがあったグループに開く
+  const focus = FOCUS_GROUP_COMMANDS[(screen.chatColumn || 0) - 1];
+  if (focus) await attempt(() => vscode.commands.executeCommand(focus));
+}
+
+// 別のリポジトリの会話の行を押した。開く会話と並べ替えた後のフォルダの並びと、画面の形を覚え、ウィンドウのフォルダを入れ替える。
 // 1つ目のフォルダが変わると、VS Code が拡張機能を読み直すので、開くのは resumePending
 async function switchWindow(context, item) {
   const current = windowFolders();
   const folders = foldersAfterSwitch(current, item.repo);
   const index = current.findIndex((f) => normalizePath(f) === normalizePath(item.repo));
   const head = index < 0 ? [] : current.slice(0, index);
-  await context.globalState.update(PENDING_KEY, { sessionId: item.sessionId, repo: item.repo, folders, at: Date.now() });
+  const screen = await captureScreen();
+  await context.globalState.update(PENDING_KEY, { sessionId: item.sessionId, repo: item.repo, folders, screen, at: Date.now() });
   const ok = vscode.workspace.updateWorkspaceFolders(
     0, index < 0 ? 0 : index + 1, { uri: vscode.Uri.file(item.repo) }, ...head.map((f) => ({ uri: vscode.Uri.file(f) })));
   if (!ok) {
@@ -547,8 +618,8 @@ async function switchWindow(context, item) {
   }
 }
 
-// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、左に「チーム」を出してから、その会話を開く
-// (読み直すと VS Code が左をエクスプローラに戻すため)。
+// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、覚えた画面の形を戻してから、その会話を開く
+// (読み直すと VS Code が左をエクスプローラに戻し、エディタのグループも無くなるため)。
 // 並びが違うウィンドウは触らない(全部のウィンドウで共有されるため)。60秒を過ぎたものは、開かずに消す
 async function resumePending(context) {
   const pending = context.globalState.get(PENDING_KEY);
@@ -560,7 +631,7 @@ async function resumePending(context) {
   }
   if (!sameFolders(windowFolders(), pending.folders)) return;
   await context.globalState.update(PENDING_KEY, undefined);
-  await vscode.commands.executeCommand(SHOW_TEAM_VIEW);
+  await restoreScreen(pending.screen);
   await vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + pending.sessionId));
 }
 
