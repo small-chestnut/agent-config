@@ -1,6 +1,6 @@
 # 0201-follow-chosen-team 書き換えをエディタに表示するチームを選ぶ
 
-ステータス: ヒアリング中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,13 +8,16 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0201-1 がコミットされている)
 - [x] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
-- [/] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある)
+- [x] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある。途中で、話しているチームを自動で出す形に要件が変わった)
+- [x] 4. 話しているチームの書き換えを会話の横に出す形に、設計を作り直す(完了条件: 設計の節と ADR 0201-2 がコミットされている)
+- [ ] 5. 会話のタブを切り替えると、そのチームの書き換えが会話の横に出るようにする(依存: 4)(完了条件: 手順1・2が済み、small と medium のテストと lint が通る)
+- [ ] 6. VS Code で、2つのリポジトリの3つのチームの会話を切り替えて、書き換えが会話の横に出るのを確かめる(依存: 5)(完了条件: 手順3の結果が「実装」の節にある)
 
 ## ゴール
 
 複数のチームが同時に動くとき、利用者が選んだチームの書き換えだけを、エディタに表示できるようにする。
 
-範囲外: 役割(PG だけなど)を選んで表示すること(ADR 0201-1)。
+範囲外: 役割(PG だけなど)を見分けて表示すること(同じチームの役割は同じフォルダを書き換える)。利用者を呼んでいるセッションを知らせること(分けたタスク R16)。
 
 ## 要件
 
@@ -69,43 +72,50 @@ Claude Code の拡張機能 2.1.352(`extension.js`・`webview/index.js`)・File 
 
 ### ADR
 
-- 0201-1 エディタに表示するチームは、チームの作業フォルダ(worktree)のパスで、File Change Follower が開くファイルを絞って選ぶ(提案)。
+- 0201-2 VS Code では、前に出ている会話のタブのセッションの作業フォルダを、チームの一覧の拡張機能が見張り、書き換わったファイルを会話のタブの隣に開く(提案。0201-1 を置き換える)。
+
+- 0201-1(置き換え済み(0201-2)) エディタに表示するチームは、チームの作業フォルダ(worktree)のパスで、File Change Follower が開くファイルを絞って選ぶ(提案)。
 
 ### 置くファイルと名前・データ
 
-R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能への、エディタに表示するチームを選ぶボタンだけ。File Change Follower に、一覧の行からエディタに開くフォルダを選ぶ手段が無いため。
+R5-1: File Change Follower を使わず、チームの一覧の拡張機能に、書き換わったファイルを開く仕組みを作って足す。File Change Follower は、開いたフォルダの外を見張れず(R14-3)、開くグループを選べずに会話のタブを覆う(R14-5)ため(調べたこと4)。
 
-- `claude/vscode-team-list/team_list.py`(PG): ノードに `follow` を足す(R14・ADR 0201-1)。
-  - チームのノード(SE の行と、SE の無いタスクの見出し)は、チームのフォルダ(SE の行があれば SE の `cwd`、無ければ最初の PG・QA の `cwd`)。ただし、そのフォルダの要素の並びに、続いた `.claude`・`worktrees` が無ければ(リポジトリのフォルダそのもので、ほかのチームの書き換えと分けられない)、null。
-  - ほかのノードは null。
-- `claude/vscode-team-list/extension.js`・`package.json`(PG)(R14-1・ADR 0201-1):
-  - `follow` のあるノードの `TreeItem.contextValue` を `team` にし、その行の右に目のボタン(`$(eye)`、`view/item/context` の `inline`)「このチームの書き換えを表示する」(`agentConfigTeamList.follow`)を出す。
-  - 押すと、`vscode.workspace.asRelativePath(vscode.Uri.file(follow), false)` の `\` を `/` にした `<相対パス>` で、ワークスペースの設定(`ConfigurationTarget.Workspace`)の `fileChangeFollower.includePatterns` を `["<相対パス>/**"]` にし、`fileChangeFollower.enable` を実行して、一覧を読み直す。
-  - `<相対パス>` が絶対パスのまま(VS Code で開いたフォルダの外)なら、設定を変えずに「開いたフォルダの外のチームは表示できません。そのリポジトリを VS Code で開いてください」を出す。`fileChangeFollower.enable` が無ければ、「File Change Follower が入っていません」を出す。
-  - 一覧の見出しに、ボタン(`$(eye)`)「全部のチームの書き換えを表示する」(`agentConfigTeamList.followAll`)を出す。押すと、ワークスペースの設定の `fileChangeFollower.includePatterns` を消し(`undefined`)、一覧を読み直す。
-  - 描くとき、ワークスペースの設定の `fileChangeFollower.includePatterns` が、そのノードの `["<相対パス>/**"]` と同じなら、行の頭に目のマーク(`TreeItem.iconPath` を `new vscode.ThemeIcon("eye")`)を出す(R14-2)。
-  - ボタンは、VS Code で開いたフォルダの `.vscode/settings.json` を作るか書き換える。そのファイルを git で管理しているリポジトリでは、コミットしていない変更が残る(開いたフォルダからの相対パスの絞り込みは、ワークスペースの設定にしか置けないため。ADR 0201-1 の捨てた案3)。
-  - 両方のコマンドは、コマンドパレットに出さない(`when: false`)。
-- `docs/specs/team_list.py.md`(SE): 上の振る舞いを足す。
-- `claude/skills/task-team-lead/vscode.md` 5行目(SE): 利用者に伝える1行に、「SE の行の目のボタンで、そのチームの書き換えだけをエディタに表示できる」を足し、行の末尾に ADR 0201-1 を足す(R14)。
-- `README.md` 63行目(SE): 「…チームの一覧を出し、書き換えをエディタに表示するチームを選ぶ」にする。
+0201-1 で足した目のボタン・`follow`・`fileChangeFollower.includePatterns` を書く所は、全部消す(ADR 0201-2)。
+
+- `claude/vscode-team-list/team_list.py`(PG)(R14-3・R14-4・ADR 0201-2):
+  - ノードの `follow` を消す。
+  - 出力に `"tabs": {<タブの名前>: <フォルダ か null>}` を足す。重複を除いた全部の会話の行(PL・SE・PG・QA・ほかの会話。どのリポジトリも)について、名前が空でなければ、タブの名前 = 名前が25文字以下ならそのまま、ほかは先頭の24文字に「…」を付けたもの(調べたこと6)。値はその行の `cwd`。同じタブの名前に、違う `cwd` の行が2つ以上あれば null(見分けられない)。
+  - `error` のときは `tabs` を出さない。
+- `claude/vscode-team-list/extension.js`・`package.json`(PG)(R14-1・R14-3〜R14-5・ADR 0201-2):
+  - `tabs` を、一覧を読み直すたびに覚える。一覧が見えていない間も、30秒ごとに読み直す(会話のタブを切り替えたときに使うため)。
+  - `vscode.window.tabGroups.onDidChangeTabs` と `onDidChangeTabGroups` で、前に出ているタブを見る。その `input` が `TabInputWebview` で、`viewType` が `claudeVSCodePanel` で終わるとき、タブの名前の末尾の空白を除いた文字列で `tabs` を引き、見張るフォルダを決める。値が null か、引けなければ、見張るのをやめる。会話のタブでないタブが前に出たときは、見張るフォルダを変えない。
+  - 見張るフォルダが変わったら、前の監視を捨て、`vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(<フォルダ>), "**/*"))` の `onDidChange`・`onDidCreate` で見張る。そのフォルダからの相対パスの要素に `.git`・`node_modules` があるか、続いた `.claude`・`worktrees` があるファイル(ほかのチームの worktree)は開かない。
+  - 書き換わったファイルは、ファイルごとに150ミリ秒待ってまとめ、`showTextDocument(<文書>, { viewColumn: <会話のタブのグループの viewColumn + 1>, preserveFocus: true, preview: true })` で開く(会話のタブの右に開き、入力は会話のタブのまま。タブはプレビューで1つずつ置き換わり、増えない)。
+  - 開いたファイルの前の中身を覚えておき、前の中身と今の中身で最初に違う行から最後に違う行までを、エディタの真ん中に出し(`revealRange` の `InCenter`)、2秒だけ色を付ける。前の中身が無いとき(初めて開くファイル・新しいファイル)は、先頭を出す。
+  - ステータスバーに、見張っている会話の名前を「$(eye) <タブの名前>」で出し、見張っていないときは出さない。押すと、見張るのを止める・また始めるを切り替える。
+  - 0201-1 の目のボタン・`agentConfigTeamList.follow`・`followAll`・`contextValue` を消す。
+- `docs/specs/team_list.py.md`(SE): `follow` と目のボタンの行を消し、上の振る舞いを書く。
+- `docs/adr/0201-2-follow-chat-tab-team.md`(SE): ADR 0201-2。0201-1 を「置き換え済み(0201-2)」にする。
+- `claude/skills/task-team-lead/vscode.md` 5行目(SE): 利用者に伝える1行を、「会話のタブを切り替えると、そのセッションの書き換えが会話の右に出る。File Change Follower は切っておく」にし、行の末尾を ADR 0200-1・0200-2・0201-2 にする(R14-4・R14-5)。
+- `README.md` 63行目(SE): 「…チームの一覧を出し、前に出ている会話のセッションの書き換えを、会話の右のエディタに出す」にする。
 
 ### 手順
 
-1. SE が、ADR 0201-1・仕様・vscode.md・README を書いてコミットする(R14)。
-2. PG が、`team_list.py`・`extension.js`・`package.json`・テストを直し、small のテストと lint を通す(R14-1)。
-3. 利用者と、VS Code で次を確かめる(R14-1)。結果は「実装」の節に書く。
-   - `install_team_list.py` で入れ直し、ウィンドウを読み直すと、SE の行にマウスを乗せると、右に目のボタンが出る。
-   - 2つのタスクの worktree で、ファイルを交互に書き換える(PL か SE が `.claude/worktrees/<名前>/` の下の試しのファイルを書き換えてよい)。片方の SE の目のボタンを押すと、その SE の行の頭に目のマークが出て、そのチームの書き換えだけにエディタが飛ぶ。もう片方に替えると、飛ぶ先も替わる。
-   - 見出しの目のボタンを押すと、両方の書き換えに飛ぶ。
-   - 試しのファイルを消し、`.vscode/settings.json` を元に戻す。
+1. SE が、ADR 0201-2・仕様・vscode.md・README を書いてコミットする(R14)。
+2. PG が、`team_list.py`・`extension.js`・`package.json`・テストを直し、small と medium のテストと lint を通す(R14-1・R14-3〜R14-5)。
+3. 利用者と、VS Code で次を確かめる(R14-1・R14-3〜R14-5)。結果は「実装」の節に書く。
+   - File Change Follower を切り、`install_team_list.py` で入れ直して、ウィンドウを読み直す。
+   - 0201 の SE と probe-0201 SE と、LogiFee のセッション1つの会話のタブを開き、SE が3つのフォルダの試しのファイルを交互に書き換える。前に出ている会話のセッションのフォルダのファイルだけが、会話のタブの右に開き、変わった行が光り、会話のタブは覆われず、入力は会話のタブのまま。会話のタブを切り替えると、出るファイルも替わる。
+   - デスクトップアプリで始めたセッションの会話のタブでも、同じに出るか(タブの名前を確かめていないため)。出なければ、どうするかを利用者に聞く。
+   - 試しのファイル・probe-0201 の worktree とセッション・`.vscode/settings.json` を片付ける。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| `tests/test_team_list.py`: SE の行の `follow` は SE の `cwd`、SE の無いタスクの見出しは最初の PG・QA の `cwd`、ほかのノードは null | small | R14-1 |
-| `tests/test_team_list.py`: チームのフォルダが worktree でない(リポジトリのフォルダそのもの)なら `follow` は null(`\` 区切りと `/` 区切りの両方) | small | R14-1 |
+| `tests/test_team_list.py`: `tabs` は、全部のリポジトリの全部の会話の行の、タブの名前(25文字以下はそのまま・26文字以上は24文字と「…」)から `cwd` を引く | small | R14-3・R14-4 |
+| `tests/test_team_list.py`: 同じタブの名前に違う `cwd` が2つあれば null、名前の無い行は入れない、`error` のときは `tabs` が無い | small | R14-4 |
+| 消す: `tests/test_team_list.py` の `follow` のテスト(0201-1 で足したもの) | - | - |
 
 ### サブタスクの前提
 
