@@ -31,7 +31,6 @@ VS Code の左のセッションの一覧で、利用者が普段話す PL と S
 
 ### 決まっていない問い
 
-- VS Code で本体のリポジトリのフォルダを開いたとき、`claude --bg -w` で worktree の中に始めた SE(と、そこへ `cd` して始めた PG・QA)は、Sessions の一覧に出るか(手順1で確かめる)。
 - PL が会話の記録の隣に置いたアーカイブの印(`archived.json`)で、そのセッションが、Sessions の一覧の畳まれた「Archived」の区分に移るか(手順1で確かめる)。
 
 ## 設計
@@ -47,6 +46,9 @@ VS Code の拡張機能 Claude Code 2.1.352 と Claude Code 2.1.325 の CLI を�
 5. その印は、`at` より後に人が送った入力が会話の記録に入ると、CLI が外す。`SendMessage` で届いた連絡(`origin.kind` が `peer`)では外れない。
 
 ### 試した結果
+
+1. VS Code で本体のリポジトリを開くと、Sessions の一覧(Local)に、worktree の中に始めた `probe-0200` も、worktree の名前の札付きで出る。調べたこと1の読みは外れで、SE・PG・QA は一覧に出る。デスクトップアプリのセッション(ほかのタスクの PG・QA も)も同じ一覧に出る。
+2. `archived.json` を置いた `probe-0200 archived` は、置いた約2分後の一覧で、畳まれた「Archived sessions」でなく、ほかと同じ所に出た(一覧を読み直した後かは、まだ確かめていない)。
 
 ### ADR
 
