@@ -33,7 +33,7 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ### R5 VS Code を土台にし、足りない所は既にある拡張機能で済ませる
 
-- 要件: 開発環境は、`0196-multi-model/vscode-env.svg` の形(VS Code の中に、左に役割のセッションの一覧、真ん中に AI が書き換えるコード、右に PL との会話)にする。足りない所は、なるべく既にある拡張機能で済ませ、作るのは既にあるもので済まない所だけにする。
+- 要件: 開発環境は、`0197-vscode-task-team/vscode-env.svg` の形(VS Code の中に、左に役割のセッションの一覧、真ん中に AI が書き換えるコード、右に PL との会話)にする。足りない所は、なるべく既にある拡張機能で済ませ、作るのは既にあるもので済まない所だけにする。
 - 決定者: 利用者
 - なぜ: 車輪の再発明をしたくないから。
 - 受け入れ条件 R5-1: 設計の、作って足す部分のそれぞれに、既にある拡張機能・VS Code の設定で済まない理由が書いてある。
@@ -47,7 +47,7 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ### 引き継いだ決定と問い
 
-- 要件(話す画面): 利用者が AI に話しかけるのは、VS Code のターミナルでなく、会話の画面(Claude Code の拡張機能の会話の画面など)。決定者: 利用者。なぜ: 利用者がターミナルで話すつもりは無いから。
+- 要件(話す画面): 利用者が AI に話しかけるのは、VS Code のターミナルでなく、`0197-vscode-task-team/vscode-env.svg` の右の会話の画面(Claude Code の拡張機能の会話の画面など)。0196-multi-model の手の試しでターミナル(`claude attach`)を使ったのは土台を確かめるためで、この形には使わない。決定者: 利用者。なぜ: 利用者がターミナルで話すつもりは無いから。
 - 要件: このタスクの R1・R2・R4・R5・R6 を引き継ぐ(なぜも同じ)。受け入れ条件: VS Code の中で、PL が `claude --bg` で SE・PG・QA を始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
 - 置き換える所: `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
 - ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるかを、このタスクで決める。
