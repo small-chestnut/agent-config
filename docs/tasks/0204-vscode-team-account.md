@@ -100,7 +100,8 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 - 設計との違い: 設計が決めていなかった内部の名前を足した。`desktop_sessions.Store`(フォルダのアカウント・組織・Record)・`select_stores`(今のアカウントのフォルダを選ぶ、ファイルに触らない関数)・`NO_DESKTOP`(lint の B008 のため)・`team_list.projects_dir`(`read_updated` と `read_owner` が同じフォルダを使うため)。`SESSION_ID` は `account.py` に移し、`team_list.py` はそれを使う。`extension.js` は、`TeamTree.account` を `refresh` で決め、`onDidChangeTreeData` で見出しの `description` に入れる。
 - 実行したテスト: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium、327 件)が成功。`python scripts/lint.py` が成功。
 - この PC(個人のアカウント)で `python claude/vscode-team-list/team_list.py` を動かした出力の `account` は `icanflyandfall@gmail.com(Ultra)` で、会社のアカウントの会話(agent-config PL など)は出ない。
-- 手順 2: 利用者の許可を得て `install_team_list.py` で入れた。利用者が読み直して、個人のアカウントの見出しが出ると言った(画像は無い)。- 手順 3: 利用者が VS Code の Claude で `/login` して会社のアカウントにし、見出しの横が会社のアカウント(`<メールアドレス> · <組織>`)に変わり、会社のアカウントの会話(agent-config PL・LogiFee PL など)が出るのを、画面で確かめた(R1-2・R2-2)。画面の画像は、メールアドレスが写るので、リポジトリに置かない。個人のアカウントに戻すかは、利用者が決める。手順 3 は利用者の操作。
+- 手順 2: 利用者の許可を得て `install_team_list.py` で入れた。利用者が読み直して、個人のアカウントの見出しが出ると言った(画像は無い)。
+- 手順 3: 利用者が VS Code の Claude で `/login` して会社のアカウントにし、見出しの横が会社のアカウント(`<メールアドレス> · <組織>`)に変わり、会社のアカウントの会話(agent-config PL・LogiFee PL など)が出るのを、画面で確かめた(R1-2・R2-2)。画面の画像は、メールアドレスが写るので、リポジトリに置かない。個人のアカウントに戻すかは、利用者が決める。手順 3 は利用者の操作。
 
 ## レビュー
 
