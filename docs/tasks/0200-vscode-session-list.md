@@ -1,13 +1,13 @@
 # 0200-vscode-session-list 左のセッションの一覧に、話す相手だけを並べる
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. VS Code の Sessions の一覧に、worktree のセッションとアーカイブの印を付けたセッションがどう出るかを試す(完了条件: 試した結果が設計の節にある)
-- [/] 2. 自作のチームの一覧の設計を書く(依存: 1)(完了条件: 設計の節が書かれ、PL に設計レビューを頼んだ)
+- [x] 2. 自作のチームの一覧の設計を書く(依存: 1)(完了条件: 設計の節が書かれ、PL に設計レビューを頼んだ)
 - [ ] 3. チームの一覧の拡張機能を作る(依存: 2)(完了条件: 設計のテストが通る)
 - [ ] 4. 2つのチームを回して、自作の一覧に PL と各 SE が出て、PG・QA が畳まれるのを確かめる(依存: 3)(完了条件: 利用者と確かめた結果が「実装」の節にある)
 
@@ -31,7 +31,7 @@ VS Code の左のセッションの一覧で、利用者が普段話す PL と S
 ### R15 チームの一覧は、自作の拡張機能で VS Code の左に出す
 
 - 要件: R10 の一覧は、Claude Code の拡張機能の Sessions の一覧でなく、自作の小さな VS Code の拡張機能で、左に出す(`0200-vscode-session-list/team-list.svg`)。PL と、タスクごとの SE が並び、PG・QA はタスクの下に畳まれ、開いたときだけ並ぶ。一覧は動いているセッションから自動で作り、行を押すと、そのセッションの会話のタブが開く。元の Sessions の一覧は残る。
-- 決定者: 利用者
+- 決定者: Claude
 - なぜ: 元の Sessions の一覧は、外から分けたり畳んだりする手段が無い(設計の「試した結果」4)ため、R5 の「既にあるもので済まない所だけ作る」に当たる。利用者が、モックアップを見てこの形で進めると答えた。
 - 受け入れ条件 R15-1: 自作の一覧で行を押すと、そのセッションの会話のタブが VS Code に開く。
 
@@ -61,13 +61,49 @@ VS Code の拡張機能 Claude Code 2.1.352 と Claude Code 2.1.325 の CLI を�
 
 ### ADR
 
+- 0200-1 VS Code のチームの一覧は、プラグインに入れた自作の拡張機能で、左に出す(提案)。
+
 ### 置くファイルと名前・データ
 
+R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で済まない理由は、ADR 0200-1 の前提1・2。
+
+新しいモジュール `claude/vscode-team-list/`(プラグインに入り、`scripts/build_plugin.py` がそのまま写す)。
+
+- `team_list.py`(PG): `claude agents --json` を読み、チームの一覧の JSON を標準出力に出す(R10・R15)。
+  - 名前が `^(?P<task>.+) (?P<role>SE|PG|QA)$` に合う行はチームの一員、合わない行(PL とほかの会話)は `others` に入れる。
+  - 同じ `sessionId` の行が2つあれば(バックグラウンドの行と、会話の画面が引き取った後の行)、`kind` が `interactive` の行を残す。
+  - SE の行があれば、SE の `cwd` の `docs/tasks/<task>.md`、無ければ `docs/tasks/????-<task>.md` に1つだけ合うファイルから、「ステータス: 」と「利用者待ち: 」の行の値を読む。利用者待ちの値は、`[...](...)` のリンクを除き、「なし」なら空にする。どちらも無ければ空。
+  - 出力: `{"others": [<行>], "teams": [{"task", "status", "waiting", "se": <行 か null>, "members": [<PG・QA の行>]}]}`。<行> は `{"name", "role", "sessionId", "state"}`(`state` は `claude agents` の `status`、無ければ `state`)。`teams` は `task` の名前順。
+  - `claude` が無いか失敗したら、`{"error": "<1行の理由>"}` を出して終了コード 0 で終える(一覧に理由を出すため)。
+- `extension.js`・`package.json`・`resources/team.svg`(PG): VS Code の拡張機能(id `agent-config.team-list`、表示名「チーム」)。TypeScript とビルドは使わず、JavaScript だけで書く(R15)。
+  - アクティビティバーに「チーム」を足し、ツリービューを1つ出す。5秒ごとと、見出しの更新ボタンで、拡張機能のフォルダの `team_list.py` を `python`(無ければ `python3`)で走らせ、出力でツリーを作り直す。
+  - 並び(`team-list.svg`): 先頭に `others` の行。次にタスクごとの見出し(開いた状態)、その下に SE の行と、畳んだ「PG・QA(<数>)」。SE の行の説明は、利用者待ちがあれば「利用者待ち」(ツールチップに利用者待ちの文)、無ければステータス。`error` なら、その1行だけを出す。
+  - 行を押すと、`vscode.env.openExternal` で `vscode://anthropic.claude-code/open?session=<sessionId>` を開く(R15-1)。
+- `install_team_list.py`(PG): `package.json`・`extension.js`・`team_list.py`・`resources/` から、Python の `zipfile` で `.vsix`(`extension.vsixmanifest`・`[Content_Types].xml`・`extension/` の下のファイル)を一時フォルダに作り、`code --list-extensions --show-versions` に `agent-config.team-list@<package.json の version>` が無いときだけ `code --install-extension <vsix> --force` で入れる。入れたら「チームの一覧の拡張機能を入れました」、入っていたら「チームの一覧の拡張機能は入っています」を1行出す。`code` が無ければ、その旨を1行出して終了コード 1。
+- `package.json` の `version` は、`claude/vscode-team-list/` の下を変えるたびに上げる(上げないと、入れ直されない)。`claude/vscode-team-list/CLAUDE.md` にこの1行を置く(ADR 0200-1)。
+- `docs/specs/team_list.py.md`・`docs/specs/install_team_list.py.md`(PG): 上の振る舞いの仕様。
+- `claude/skills/task-team-lead/vscode.md`(SE): 次の行を足す(R10・R15)。
+  「- PL は、VS Code の中で動くときの最初のターンで、`python <このファイルの2つ上のフォルダ>/vscode-team-list/install_team_list.py` を走らせ、「入れました」と出たら、VS Code のウィンドウを読み直して左の「チーム」を開けば PL と各 SE が並ぶと、利用者に1行で伝える。(ADR 0200-1)」
+- `README.md`(SE): task-team の表に「VS Code の左に、PL と各 SE が並び、PG・QA を畳んだチームの一覧を出す | vscode-team-list」の行を足す。
+
 ### 手順
+
+1. SE が、ADR 0200-1・vscode.md の行・README の行・`claude/vscode-team-list/CLAUDE.md` を書いてコミットする(R10・R15)。
+2. PG が、`team_list.py`・`install_team_list.py`・拡張機能の3つのファイル・仕様・テストを書き、small のテストと lint を通す(R10-1・R15-1)。
+3. 利用者と、VS Code で次を確かめる(R10-1・R15-1)。結果は「実装」の節に書く。
+   - `install_team_list.py` で入れて、ウィンドウを読み直すと、左に「チーム」が出る。
+   - PL が2つのタスクのチームを始めると、「チーム」に PL と2つの SE が並び、PG・QA は畳まれていて、開くと並ぶ。
+   - SE の行を押すと、その SE の会話のタブが開く。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| `tests/test_team_list.py`: 名前で SE・PG・QA と others に分け、タスクごとにまとめる | small | R10-1 |
+| `tests/test_team_list.py`: 同じ `sessionId` の2行は `interactive` の行を残す | small | R10-1 |
+| `tests/test_team_list.py`: SE の `cwd` のチケットからステータスと利用者待ち(リンクを除く・「なし」は空)を読む | small | R10-1 |
+| `tests/test_team_list.py`: `claude` が失敗したら `error` を出す | small | R10-1 |
+| `tests/test_install_team_list.py`: 作った `.vsix` に、マニフェスト(id と版)と `extension/` の下の4種のファイルが入る | small | R15-1 |
+| `tests/test_install_team_list.py`: 同じ版が入っていれば `code --install-extension` を呼ばない | small | R15-1 |
 
 ### サブタスクの前提
