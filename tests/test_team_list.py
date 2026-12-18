@@ -209,7 +209,7 @@ class 点の印(unittest.TestCase):
     def test_PLの名前に利用者待ちがあれば_状態にかかわらず橙(self):
         dots = self.dots([raw("alpha PL｜0200 利用者待ち", "a", status="busy"),
                           raw("beta PL｜利用者待ち", "b", cwd=BETA, status="idle")])
-        self.assertEqual(set(dots[k] for k in dots if "PL" in k), {"orange"})
+        self.assertEqual({dots[k] for k in dots if "PL" in k}, {"orange"})
 
     def test_チームのチケットに利用者待ちがあれば_SE_PG_QAは橙_ほかの行は状態のまま(self):
         read = lambda task, base: ("実装中", "返事") if task == "a" else ("実装中", "")

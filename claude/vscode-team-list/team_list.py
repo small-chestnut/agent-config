@@ -57,12 +57,6 @@ def repo_parts(cwd: str) -> list[str]:
     return parts
 
 
-def follow_folder(cwd: str) -> str | None:
-    """書き換えを追うチームのフォルダ。cwd が worktree(続いた .claude・worktrees の下)でなければ、None。
-    リポジトリのフォルダそのものは、ほかのチームの書き換えと分けられない。(ADR 0201-1)"""
-    return cwd if len(repo_parts(cwd)) < len(path_parts(cwd)) else None
-
-
 def repo_key(parts: list[str]) -> str:
     return "/".join(normalize(p) for p in parts)
 

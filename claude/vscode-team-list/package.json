@@ -1,12 +1,13 @@
 {
   "name": "team-list",
   "displayName": "チーム",
-  "description": "task-team の PL と各タスクの SE を並べ、PG・QA を畳んだチームの一覧を、左に出す。",
+  "description": "task-team のチームの一覧を、デスクトップアプリの左の一覧と同じ並びで左に出し、前に出ている会話のセッションの書き換えを、会話の右に出す。",
   "publisher": "agent-config",
   "version": "0.0.0",
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other"],
   "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -21,21 +22,15 @@
     "commands": [
       { "command": "agentConfigTeamList.refresh", "title": "チームの一覧を更新する", "icon": "$(refresh)" },
       { "command": "agentConfigTeamList.open", "title": "会話のタブを開く" },
-      { "command": "agentConfigTeamList.follow", "title": "このチームの書き換えを表示する", "icon": "$(eye)" },
-      { "command": "agentConfigTeamList.followAll", "title": "全部のチームの書き換えを表示する", "icon": "$(eye)" }
+      { "command": "agentConfigTeamList.toggleWatch", "title": "会話の書き換えの表示を、止める・また始める" }
     ],
     "menus": {
       "view/title": [
-        { "command": "agentConfigTeamList.refresh", "when": "view == agentConfigTeamList", "group": "navigation" },
-        { "command": "agentConfigTeamList.followAll", "when": "view == agentConfigTeamList", "group": "navigation" }
-      ],
-      "view/item/context": [
-        { "command": "agentConfigTeamList.follow", "when": "view == agentConfigTeamList && viewItem == team", "group": "inline" }
+        { "command": "agentConfigTeamList.refresh", "when": "view == agentConfigTeamList", "group": "navigation" }
       ],
       "commandPalette": [
         { "command": "agentConfigTeamList.open", "when": "false" },
-        { "command": "agentConfigTeamList.follow", "when": "false" },
-        { "command": "agentConfigTeamList.followAll", "when": "false" }
+        { "command": "agentConfigTeamList.toggleWatch", "when": "false" }
       ]
     }
   }

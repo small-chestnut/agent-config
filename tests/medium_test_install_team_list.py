@@ -31,7 +31,8 @@ class vsixの中身(unittest.TestCase):
         version, archive = self.build(files)
         self.assertEqual(sorted(archive.namelist()), sorted([
             "[Content_Types].xml", "extension.vsixmanifest", "extension/package.json",
-            "extension/extension.js", "extension/team_list.py", "extension/resources/team.svg"]))
+            "extension/extension.js", "extension/team_list.py", "extension/resources/team.svg",
+            "extension/resources/blank.svg"]))
         manifest = archive.read("extension.vsixmanifest").decode("utf-8")
         self.assertIn(f'Id="team-list" Version="{version}" Publisher="agent-config"', manifest)
 
