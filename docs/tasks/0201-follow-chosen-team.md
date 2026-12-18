@@ -217,6 +217,7 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 - LogiFee の R-1810 SE(デスクトップアプリで動くセッション)の行を押すと、会話の右に「Couldn't open that session here, so this is a new one. If it belongs to another folder, open that folder and use the link again.」と出て、空の会話が開いた。0201 SE(デスクトップアプリで動く、agent-config の worktree のセッション)でも、前に同じになった。デスクトップアプリで動くセッションの会話のタブを VS Code で開けないので、R14-3・R14-4 を満たしていない。原因を調べる。
 - 点の色が、デスクトップアプリと違った。デスクトップアプリでは橙は PL の行だけなのに、VS Code では、利用者待ちのあるチームの SE・PG・QA の全部が橙になった(R14-7)。設計の「チームのチケットの利用者待ちがあれば橙」が誤り。
 - その後、0201 SE は開けた(デスクトップアプリの worktree のセッションでも開ける)。agent-config PL も開けた。開けないのは、LogiFee の全部のセッション(VS Code で開いたフォルダの外のリポジトリ)と、名前の無い agent-config-6d・01・d2。後者は、開けなかったときに Claude Code の拡張機能が代わりに作った空の会話で、一覧に並んでしまう。
+- 方法 B の試し: 1つ目のフォルダを LogiFee・2つ目を agent-config にしたワークスペース(`.claude/worktrees/logifee-first.code-workspace`。信頼済みの agent-config の中に置くと、制限モードが出ない。一時フォルダに置くと制限モードになり、拡張機能が止まった)で開くと、LogiFee PL の会話が開き、agent-config PL は開かなくなった。開けるのは、1つ目のフォルダのリポジトリの会話だけ(調べたこと9のとおり)。利用者は、信頼の確認を出したくないと言った。
 - probe-0201 SE の会話のタブには「This session is still open somewhere else」と出た(バックグラウンドで動いているため)。
 
 ## レビュー
