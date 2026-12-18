@@ -128,13 +128,24 @@ class 並びの分かれ道(unittest.TestCase):
         nodes = tree([raw("b SE", "b-se", cwd=GAMMA), raw("a SE", "a-se", cwd=BETA), raw("c SE", "c-se")])
         self.assertEqual([c["sessionId"] for c in nodes[0]["children"]], ["a-se", "b-se", "c-se"])
 
-    def test_引数のフォルダのリポジトリが先で_ほかは名前の順(self):
-        raws = [raw("a PL", "a", cwd=ALPHA), raw("b PL", "b", cwd=BETA), raw("g PL", "g", cwd=GAMMA)]
-        nodes = tree(raws, folder=worktree(GAMMA))
-        self.assertEqual([n["label"] for n in nodes], ["gamma", "alpha", "beta"])
-        nodes = tree(raws, folder="")
-        self.assertEqual([(n["label"], n["expand"]) for n in nodes],
-                         [("alpha", "expanded"), ("beta", "expanded"), ("gamma", "expanded")])
+    def test_リポジトリの見出しは_会話のupdatedAtの最も新しいものが新しい順_引数のフォルダで順は変わらない(self):
+        raws = [raw("a PL", "a", cwd=ALPHA), raw("a2 PL", "a2", cwd=ALPHA),
+                raw("b PL", "b", cwd=BETA), raw("g PL", "g", cwd=GAMMA)]
+        updated = {"a": 100, "a2": 400, "b": 300, "g": 200}.get
+        for folder in ("", worktree(GAMMA), worktree(ALPHA)):
+            nodes = team_list.build_tree(raws, folder, no_ticket, updated)["nodes"]
+            self.assertEqual([n["label"] for n in nodes], ["alpha", "beta", "gamma"])
+        updated = {"a": 100, "a2": 150, "b": 300, "g": 200}.get
+        nodes = team_list.build_tree(raws, "", no_ticket, updated)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["beta", "gamma", "alpha"])
+
+    def test_updatedAtの無いリポジトリは後ろで_同じなら名前の順_大文字と小文字は区別しない(self):
+        raws = [raw("z PL", "z", cwd="C:\\work\\Zed"), raw("b PL", "b", cwd=BETA),
+                raw("a PL", "a", cwd=ALPHA), raw("g PL", "g", cwd=GAMMA)]
+        nodes = team_list.build_tree(raws, "", no_ticket, {"g": 5}.get)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["gamma", "alpha", "beta", "Zed"])
+        nodes = team_list.build_tree(raws, "", no_ticket, {"b": 7, "z": 7}.get)["nodes"]
+        self.assertEqual([n["label"] for n in nodes], ["beta", "Zed", "alpha", "gamma"])
 
     def test_PLもチームの一員も無いリポジトリも_自分の見出しの下にほかの会話の行を出す(self):
         nodes = tree([raw("alpha PL", "pl"), raw("x", "g1", cwd=GAMMA), raw("y", "b1", cwd=BETA)])

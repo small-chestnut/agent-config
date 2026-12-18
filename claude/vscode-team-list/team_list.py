@@ -63,12 +63,6 @@ def repo_key(parts: list[str]) -> str:
     return "/".join(normalize(p) for p in parts)
 
 
-def contains(repo: list[str], folder: str) -> bool:
-    """folder が、リポジトリのパスかその下か。"""
-    inside = path_parts(folder)[:len(repo)]
-    return len(inside) == len(repo) and repo_key(inside) == repo_key(repo)
-
-
 def to_state(raw: dict) -> str:
     return raw.get("status") or raw.get("state") or ""
 
@@ -229,7 +223,7 @@ class Tree:
 def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated) -> dict:
     """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書 {"nodes": [...], "tabs": {...}} を作る。
     (ADR 0201-2・0201-3・0201-6)
-    開けなかったときに作られた空の会話の行は、出さない。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)。それを含むリポジトリを先に出す。
+    開けなかったときに作られた空の会話の行は、出さない。リポジトリの見出しは、そのリポジトリの会話の updatedAt の最も新しいものが新しい順(無ければ後ろ、同じなら名前の順)。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)で、順には使わない。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
     (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。"""
     prepared = prepare(raws)
@@ -238,12 +232,15 @@ def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated) ->
     repos = group_repos(rows)
     tree = Tree(read_ticket, updated)
     waiting = {key: tree.tickets(repo) for key, repo in repos.items()}
-    current = {key for key, repo in repos.items() if folder and contains(repo["parts"], folder)}
+    newest = {}
+    for raw in rows:
+        key = repo_key(repo_parts(raw["cwd"]))
+        newest[key] = max(newest.get(key, -1), updated[raw["sessionId"]] or -1)
     nodes = []
     pinned = tree.pinned(repos, waiting)
     if pinned:
         nodes.append(node(PINNED_ID, PINNED_LABEL, pinned, "expanded"))
-    for key in sorted(repos, key=lambda k: (k not in current, repos[k]["parts"][-1], k)):
+    for key in sorted(repos, key=lambda k: (-newest[k], repos[k]["parts"][-1].lower(), k)):
         heading = tree.repo(key, repos[key], waiting[key])
         if heading:
             nodes.append(heading)
