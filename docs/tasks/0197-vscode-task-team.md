@@ -1,14 +1,22 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 未着手
+ステータス: ヒアリング中
+PC: Reo-Desktop
+
+## 進捗
+
+- 利用者待ち: なし
+- [/] 1. やり方を決める(完了条件: 利用者が、要件を読んで設計に進めると言う)
 
 ## ゴール
 
 PL・SE・PG・QA の規則とフックを、デスクトップアプリに加えて、VS Code の中の Claude Code のセッション(ADR 0196-1)でも動く形に書き換える。
 
+範囲外: PG・QA に Claude 以外のモデルを使うこと(0198-multi-vendor-models)。
+
 ## 要件
 
-元のタスク 0196-multi-model から引き継いだ要件(番号も同じ):
+元のタスク 0196-multi-model から引き継いだ要件(R1〜R6 は番号も同じ):
 
 ### R1 コードを見る画面と AI に指示する画面を1つのアプリにする
 
@@ -30,6 +38,7 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 - 決定者: 利用者
 - なぜ: せっかく作り込んだ仕組みだから。デスクトップアプリで R1・R2 と、0198-multi-vendor-models の R3 ができるなら留まり、できないなら移る。
 - 受け入れ条件 R4-1: 選んだアプリで、PL が SE・PG・QA のセッションを開始し、セッションどうしでメッセージを送り合って、1つのタスクを終えられる。
+- 受け入れ条件 R4-2: VS Code の中で、PL が SE・PG・QA のセッションを始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
 
 ### R5 VS Code を土台にし、足りない所は既にある拡張機能で済ませる
 
@@ -45,13 +54,38 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 - なぜ: 今の契約が使えないのは嫌だから。
 - 受け入れ条件 R6-1: VS Code の中の Claude のセッションが、今の Claude の Team 契約か個人の Ultra 契約でサインインして動く。
 
-### 引き継いだ決定と問い
+### R7 利用者は会話の画面で話す
 
-- 受け入れ条件(全体): VS Code の中で、PL が SE・PG・QA のセッションを始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
+- 要件: 利用者が AI に話しかけるのは、VS Code のターミナルでなく、`0197-vscode-task-team/vscode-env.svg` の右の会話の画面(Claude Code の拡張機能の会話の画面など)。0196-multi-model の手の試しでターミナル(`claude attach`)を使ったのは土台を確かめるためで、この形には使わない。
+- 決定者: 利用者
+- なぜ: 利用者がターミナルで話すつもりは無いから。
+- 受け入れ条件 R7-1: 利用者が、PL・SE・PG・QA のどの役割にも、ターミナルを使わずに、会話の画面で話しかけられる。
 
-- 要件(話す画面): 利用者が AI に話しかけるのは、VS Code のターミナルでなく、`0197-vscode-task-team/vscode-env.svg` の右の会話の画面(Claude Code の拡張機能の会話の画面など)。0196-multi-model の手の試しでターミナル(`claude attach`)を使ったのは土台を確かめるためで、この形には使わない。決定者: 利用者。なぜ: 利用者がターミナルで話すつもりは無いから。
-- 要件(表現を落とさない): VS Code で利用者が話す会話の画面でも、今のデスクトップアプリの会話の画面で使える表現(AI が出すモックアップ・図・画像・SVG・表など)を落とさない。決定者: 利用者。なぜ: モックアップや図を見たいときは当然あり、ターミナルではそれができず、今ここで話せている表現を落とす形にはしたくないから。
-- 置き換える所: `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
-- ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるかを、このタスクで決める。
-- 要件(両方で使える): 規則を書き換えた後も、デスクトップアプリと VS Code の両方で task-team を使える。ただし、そのために規則が読み込むコンテキストを肥大化させすぎない。増える量が多すぎなければ、常に両方を書いておいてよい。決定者: 利用者。なぜ: 両方使えたほうが良いが、コンテキストが肥大化しすぎるのは怖いから。
-- 決まっていない問い:`claude --bg` で始めたセッションを、Claude Code の拡張機能の会話の画面で開いて話せるか(`vscode://anthropic.claude-code/open?session=<id>` など)。PG の worktree を File Change Follower が見るフォルダにどう入れるか。
+### R8 会話の画面の表現を落とさない
+
+- 要件: VS Code で利用者が話す会話の画面でも、今のデスクトップアプリの会話の画面で使える表現(AI が出すモックアップ・図・画像・SVG・表など)を落とさない。
+- 決定者: 利用者
+- なぜ: モックアップや図を見たいときは当然あり、ターミナルではそれができず、今ここで話せている表現を落とす形にはしたくないから。
+- 受け入れ条件 R8-1: VS Code で、AI が出したモックアップ・図・画像・SVG・表を、利用者がアプリを切り替えずに見られる。
+
+### R9 デスクトップアプリと VS Code の両方で使える
+
+- 要件: 規則を書き換えた後も、デスクトップアプリと VS Code の両方で task-team を使える。ただし、そのために規則が読み込むコンテキストを肥大化させすぎない。増える量が多すぎなければ、常に両方を書いておいてよい。
+- 決定者: 利用者
+- なぜ: 両方使えたほうが良いが、コンテキストが肥大化しすぎるのは怖いから。
+- 受け入れ条件 R9-1: 書き換えた後に、デスクトップアプリでも VS Code でも、PL が SE・PG・QA のセッションを始めて1つのタスクを終えられる。
+
+### 分けたタスク
+
+### 決まっていない問い
+
+- `claude --bg` で始めたセッションを、Claude Code の拡張機能の会話の画面で開いて話せるか(`vscode://anthropic.claude-code/open?session=<id>` など)。
+- PG の worktree を File Change Follower が見るフォルダにどう入れるか。
+- ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるか。
+- 書き換える所の候補(元のタスクで見つけた所): `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
+
+## 設計
+
+## 実装
+
+## レビュー
