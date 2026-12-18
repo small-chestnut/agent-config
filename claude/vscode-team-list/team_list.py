@@ -1,8 +1,8 @@
-"""VS Code の左に出すチームの一覧(描くツリー)を JSON にして、標準出力に出す。
+"""VS Code の左に出すチームの一覧(描くツリー)と、会話のタブの名前から作業フォルダを引く辞書を、JSON にして標準出力に出す。
 
 使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]
-`claude agents --json` を読み、リポジトリごとの PL の下に SE、SE の下に PG・QA を畳んだ並びにする。
-仕様は docs/specs/team_list.py.md。(ADR 0200-2)
+`claude agents --json` を読み、デスクトップアプリの左の一覧と同じに、SE を「ピン留め済み」に、
+ほかをリポジトリごとの PL の下に並べる。仕様は docs/specs/team_list.py.md。(ADR 0200-2・0201-2・0201-3)
 """
 import glob
 import json
@@ -20,6 +20,11 @@ LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
 SEPARATORS = re.compile(r"[\\/]")
 TIMEOUT_SECONDS = 30
 MAX_ARGV_LENGTH = 2  # スクリプト名と、VS Code で開いたフォルダ
+TAB_TITLE_LIMIT = 25  # Claude Code の会話のタブの名前は、これを超えると先頭の24文字に「…」が付く
+SESSION_ID = re.compile(r"^[A-Za-z0-9_-]+$")
+PINNED_ID = "pinned"
+PINNED_LABEL = "ピン留め済み"
+WAITING_IN_PL_NAME = "利用者待ち"
 STATE_LABEL = {"idle": "待機中", "busy": "動作中"}
 BACKGROUND_TIP = "バックグラウンドで動いています。PL が止めるまで、会話の画面からは送れません"
 
@@ -88,18 +93,48 @@ def waiting_text(value: str) -> str:
     return "" if text == "なし" else text
 
 
+def tab_title(name: str) -> str:
+    """会話のタブに出る名前。26文字以上は、先頭の24文字に「…」を付ける。(ADR 0201-2)"""
+    return name if len(name) <= TAB_TITLE_LIMIT else name[:TAB_TITLE_LIMIT - 1] + "…"
+
+
+def tab_folders(rows: list[dict]) -> dict[str, str | None]:
+    """会話のタブの名前 → その会話の cwd。同じ名前に違う cwd の行が2つ以上あれば None。名前の無い行は入れない。(ADR 0201-2)"""
+    folders: dict[str, str | None] = {}
+    for raw in rows:
+        if not raw["name"]:
+            continue
+        title = tab_title(raw["name"])
+        if title not in folders:
+            folders[title] = raw["cwd"]
+        elif folders[title] is not None and repo_key(path_parts(folders[title])) != repo_key(path_parts(raw["cwd"])):
+            folders[title] = None
+    return folders
+
+
+def dot_of(raw: dict, waiting: bool) -> str | None:
+    """点の印。利用者を待っているなら orange、動いている(busy)なら gray、待っている(idle)なら idle、ほかは None。(ADR 0201-3)"""
+    if waiting:
+        return "orange"
+    return {"busy": "gray", "idle": "idle"}.get(to_state(raw))
+
+
+def no_updated(session_id: str) -> int | None:
+    return None
+
+
 def node(id_: str, label: str, children: list, expand: str | None = None, *,
          description: str = "", tooltip: str = "", session_id: str | None = None,
-         follow: str | None = None) -> dict:
+         dot: str | None = None, updated_at: int | None = None) -> dict:
     """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。"""
     if expand is None:
         expand = "collapsed" if children else "none"
     return {"id": id_, "label": label, "description": description, "tooltip": tooltip,
-            "sessionId": session_id, "expand": expand, "children": children, "follow": follow}
+            "sessionId": session_id, "dot": dot, "updatedAt": updated_at, "expand": expand, "children": children}
 
 
 def row_node(raw: dict, children: list, expand: str | None = None, *, description: str = "",
-             waiting: str = "", follow: str | None = None) -> dict:
+             waiting: str = "", dot: str | None = None, updated_at: int | None = None) -> dict:
     """会話の行のノード。ツールチップは、名前と、利用者待ちの文と、バックグラウンドの注意。"""
     lines = [raw["name"]]
     if waiting:
@@ -107,13 +142,21 @@ def row_node(raw: dict, children: list, expand: str | None = None, *, descriptio
     if raw.get("kind") == "background":
         lines.append(BACKGROUND_TIP)
     return node(raw["sessionId"], raw["name"] or raw["sessionId"][:8], children, expand,
-                description=description, tooltip="\n".join(lines), session_id=raw["sessionId"], follow=follow)
+                description=description, tooltip="\n".join(lines), session_id=raw["sessionId"],
+                dot=dot, updated_at=updated_at)
 
 
-def group_repos(raws: list[dict]) -> dict[str, dict]:
+def prepare(raws: list) -> list[dict]:
+    """使える行(cwd と sessionId のある行)だけにし、名前を文字列にして、同じ sessionId の行を1つにする。"""
+    usable = [{**r, "name": r.get("name") or ""} for r in raws
+              if isinstance(r, dict) and isinstance(r.get("sessionId"), str) and isinstance(r.get("cwd"), str)]
+    return dedupe(usable)
+
+
+def group_repos(rows: list[dict]) -> dict[str, dict]:
     """行を、リポジトリごと(キーは repo_key)に、PL・チームの一員(タスクごと)・ほかの会話に分ける。(ADR 0200-2)"""
     repos: dict[str, dict] = {}
-    for raw in dedupe([{**r, "name": r.get("name") or ""} for r in raws]):
+    for raw in rows:
         parts = repo_parts(raw["cwd"])
         repo = repos.setdefault(repo_key(parts), {
             "parts": parts, "path": ("\\" if "\\" in raw["cwd"] else "/").join(parts),
@@ -132,66 +175,73 @@ def group_repos(raws: list[dict]) -> dict[str, dict]:
     return repos
 
 
-def task_nodes(key: str, repo: dict, read_ticket) -> tuple[list[dict], int]:
-    """リポジトリのタスクごとのノードと、利用者待ちのあるタスクの数。タスクの名前の順。(ADR 0200-2)
-    チームのノード(SE の行と、SE の無いタスクの見出し)は、追うフォルダ follow を持つ。(ADR 0201-1)"""
-    nodes, waiting_count = [], 0
-    for name in sorted(repo["tasks"]):
-        task = repo["tasks"][name]
-        se = task["se"]
-        status, waiting = read_ticket(name, se["cwd"] if se else repo["path"])
-        waiting_count += bool(waiting)
-        members = [row_node(m, []) for m in task["members"]]
-        if se:
-            description = "利用者待ち" if waiting else status
-            nodes.append(row_node(se, members, description=description, waiting=waiting,
-                                  follow=follow_folder(se["cwd"])))
-        else:
-            nodes.append(node(f"task:{key}:{name}", name, members, "collapsed",
-                              follow=follow_folder(task["members"][0]["cwd"])))
-    return nodes, waiting_count
+class Tree:
+    """会話の行のノードを作る。チケットの利用者待ちと記録の更新時刻を、行ごとに引く。"""
+
+    def __init__(self, read_ticket, read_updated):
+        self.read_ticket = read_ticket
+        self.read_updated = read_updated
+
+    def row(self, raw: dict, children: list, expand: str | None = None, *, description: str = "",
+            waiting: str = "", is_waiting: bool = False) -> dict:
+        return row_node(raw, children, expand, description=description, waiting=waiting,
+                        dot=dot_of(raw, is_waiting), updated_at=self.read_updated(raw["sessionId"]))
+
+    def tickets(self, repo: dict) -> dict[str, str]:
+        """リポジトリのタスクごとの、チケットの利用者待ち(無ければ空)。"""
+        waiting = {}
+        for name, task in repo["tasks"].items():
+            se = task["se"]
+            waiting[name] = self.read_ticket(name, se["cwd"] if se else repo["path"])[1]
+        return waiting
+
+    def pinned(self, repos: dict[str, dict], waiting: dict[str, dict[str, str]]) -> list[dict]:
+        """全部のリポジトリの SE の行を、タスクの名前の順に。説明は、PL が1つなら「<PL の名前> の下」。(ADR 0201-3)"""
+        found = [(name, key, task["se"]) for key, repo in repos.items() for name, task in repo["tasks"].items()
+                 if task["se"]]
+        rows = []
+        for name, key, se in sorted(found, key=lambda f: (f[0], f[1])):
+            pls = repos[key]["pl"]
+            tip = waiting[key][name]
+            rows.append(self.row(se, [], description=f"{pls[0]['name']} の下" if len(pls) == 1 else "",
+                                 waiting=tip, is_waiting=bool(tip)))
+        return rows
+
+    def repo(self, key: str, repo: dict, waiting: dict[str, str]) -> dict | None:
+        """リポジトリの見出し。PL が1つなら PL の下に、0か2つ以上なら PL と並べて、PG・QA(タスクの名前の順)とほかの会話を置く。
+        出す行が無ければ None。(ADR 0201-3)"""
+        below = [self.row(m, [], is_waiting=bool(waiting[name]))
+                 for name in sorted(repo["tasks"]) for m in repo["tasks"][name]["members"]]
+        below += [self.row(raw, []) for raw in repo["others"]]
+        pls = repo["pl"]
+
+        def pl_row(raw, kids):
+            return self.row(raw, kids, "expanded" if kids else "none", is_waiting=WAITING_IN_PL_NAME in raw["name"])
+
+        children = [pl_row(pls[0], below)] if len(pls) == 1 else [pl_row(raw, []) for raw in pls] + below
+        return node(f"repo:{key}", repo["parts"][-1], children, "expanded") if children else None
 
 
-def others_node(id_: str, raws: list[dict]) -> dict:
-    return node(id_, f"ほかの会話({len(raws)})", [row_node(r, []) for r in raws], "collapsed")
-
-
-def repo_node(key: str, repo: dict, current: bool, read_ticket) -> dict:
-    """PL かチームの一員のあるリポジトリのノード。PL が1つなら PL の行、0か2つ以上ならリポジトリの名前の見出し。(ADR 0200-2)"""
-    tasks, waiting_count = task_nodes(key, repo, read_ticket)
-    children = list(tasks)
-    if repo["others"]:
-        children.append(others_node(f"others:{key}", repo["others"]))
-    expand = "expanded" if current else "collapsed"
-    suffix = f" · 利用者待ち {waiting_count}" if waiting_count else ""
-
-    def pl_row(raw, kids):
-        state = to_state(raw)
-        return row_node(raw, kids, expand if kids else "none", description=STATE_LABEL.get(state, state) + suffix)
-
-    if len(repo["pl"]) == 1:
-        return pl_row(repo["pl"][0], children)
-    pl_rows = [pl_row(raw, []) for raw in repo["pl"]]
-    return node(f"repo:{key}", repo["parts"][-1], pl_rows + children, expand)
-
-
-def build_tree(raws: list[dict], folder: str, read_ticket) -> dict:
-    """claude agents --json の行から、描くツリー {"nodes": [...]} を作る。(ADR 0200-2)
-    folder は、VS Code で開いた1つ目のフォルダ(無ければ空)。それを含むリポジトリを先に出し、開いた状態にする。
+def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated) -> dict:
+    """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書 {"nodes": [...], "tabs": {...}} を作る。
+    (ADR 0201-2・0201-3)
+    folder は、VS Code で開いた1つ目のフォルダ(無ければ空)。それを含むリポジトリを先に出す。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
-    (ステータス, 利用者待ち) を返す。"""
-    usable = [r for r in raws if isinstance(r, dict) and isinstance(r.get("sessionId"), str)
-              and isinstance(r.get("cwd"), str)]
-    repos = group_repos(usable)
+    (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。"""
+    rows = prepare(raws)
+    repos = group_repos(rows)
+    tree = Tree(read_ticket, read_updated)
+    waiting = {key: tree.tickets(repo) for key, repo in repos.items()}
     current = {key for key, repo in repos.items() if folder and contains(repo["parts"], folder)}
-    main_keys = sorted((k for k, r in repos.items() if r["pl"] or r["tasks"]),
-                       key=lambda k: (k not in current, repos[k]["parts"][-1], k))
-    nodes = [repo_node(k, repos[k], k in current, read_ticket) for k in main_keys]
-    rest = [raw for k in sorted(repos, key=lambda k: (repos[k]["parts"][-1], k))
-            if k not in main_keys for raw in repos[k]["others"]]
-    if rest:
-        nodes.append(others_node("others", rest))
-    return {"nodes": nodes}
+    nodes = []
+    pinned = tree.pinned(repos, waiting)
+    if pinned:
+        nodes.append(node(PINNED_ID, PINNED_LABEL, pinned, "expanded"))
+    for key in sorted(repos, key=lambda k: (k not in current, repos[k]["parts"][-1], k)):
+        heading = tree.repo(key, repos[key], waiting[key])
+        if heading:
+            nodes.append(heading)
+    return {"nodes": nodes, "tabs": tab_folders(rows)}
 
 
 # ---- ファイルと claude への入出力 ----
@@ -227,6 +277,21 @@ def read_ticket(task: str, base: str) -> tuple[str, str]:
     """base(SE の cwd かリポジトリのパス)の下のチケットから、(ステータス, 利用者待ち) を読む。"""
     path = find_ticket(task, Path(base))
     return read_ticket_lines(path) if path else ("", "")
+
+
+def read_updated(session_id: str, projects: Path | None = None) -> int | None:
+    """会話の記録 `<projects>/*/<sessionId>.jsonl` の最終更新時刻(ミリ秒)。無い・sessionId に記号があれば None。
+    projects は、省くと `~/.claude/projects`。(ADR 0201-3)"""
+    if not SESSION_ID.match(session_id):
+        return None
+    root = projects if projects is not None else Path.home() / ".claude" / "projects"
+    times = []
+    for path in glob.glob(os.path.join(glob.escape(str(root)), "*", f"{session_id}.jsonl")):
+        try:
+            times.append(os.stat(path).st_mtime_ns // 1_000_000)
+        except OSError:
+            pass
+    return max(times) if times else None
 
 
 def run_claude(args: list[str]) -> tuple[int, str, str]:
@@ -267,7 +332,7 @@ def main(argv: list[str], run=run_claude) -> int:
     sys.stderr.reconfigure(encoding="utf-8")
     folder = argv[1] if len(argv) == MAX_ARGV_LENGTH else ""
     try:
-        result = build_tree(fetch_agents(run), folder, read_ticket)
+        result = build_tree(fetch_agents(run), folder, read_ticket, read_updated)
     except AgentsError as e:
         result = {"error": " ".join(str(e).split())}
     print(json.dumps(result, ensure_ascii=False))
