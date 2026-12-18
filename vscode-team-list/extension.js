@@ -9,6 +9,7 @@ const { execFile } = require("child_process");
 const REFRESH_MS = 5000;
 const BACKGROUND_REFRESH_MS = 30000; // 一覧が見えていない間(会話のタブを切り替えたときに、tabs を使うため)
 const OPEN_URI = "vscode://anthropic.claude-code/open?session=";
+const NOT_OPENABLE_MESSAGE = "この会話は、消した後にまだ話しかけていません。デスクトップアプリで話しかけてください";
 const CHAT_VIEW_TYPE = "claudeVSCodePanel";
 const DECORATION_SCHEME = "agent-config-team";
 const PINNED_ID = "pinned"; // team_list.py の「ピン留め済み」の見出しの id
@@ -157,6 +158,7 @@ class TeamTree {
       item.updatedAt = node.updatedAt;
       item.pinned = Boolean(parent && parent.id === PINNED_ID);
       item.repo = node.repo; // その行のリポジトリのパス
+      item.openable = node.openable; // 偽なら、押しても開く会話が無い(消した後にまだ話しかけていない会話)
       item.resourceUri = vscode.Uri.from({ scheme: DECORATION_SCHEME, path: `/${node.sessionId}` });
       item.iconPath = this.blankIcon; // 無いと、ファイルのアイコンが付く
       item.command = { command: "agentConfigTeamList.open", title: "会話のタブを開く", arguments: [node.sessionId] };
@@ -749,10 +751,13 @@ function activate(context) {
     vscode.window.tabGroups.onDidChangeTabGroups(onTabChange),
     vscode.commands.registerCommand("agentConfigTeamList.refresh", refresh),
     vscode.commands.registerCommand("agentConfigTeamList.open", (sessionId) => {
+      const item = tree.bySession.get(sessionId);
+      if (item && item.openable === false) {
+        return vscode.window.showInformationMessage(NOT_OPENABLE_MESSAGE);
+      }
       lastPressed = sessionId;
       readAt.set(sessionId, Date.now());
       dots.update(tree.bySession, readAt);
-      const item = tree.bySession.get(sessionId);
       if (item && item.repo && !inWindowRepo(item.repo)) return switchWindow(context, item);
       return vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + sessionId));
     }),
