@@ -48,7 +48,9 @@ VS Code の拡張機能 Claude Code 2.1.352 と Claude Code 2.1.325 の CLI を�
 ### 試した結果
 
 1. VS Code で本体のリポジトリを開くと、Sessions の一覧(Local)に、worktree の中に始めた `probe-0200` も、worktree の名前の札付きで出る。調べたこと1の読みは外れで、SE・PG・QA は一覧に出る。デスクトップアプリのセッション(ほかのタスクの PG・QA も)も同じ一覧に出る。
-2. `archived.json` を置いた `probe-0200 archived` は、置いた約2分後の一覧で、畳まれた「Archived sessions」でなく、ほかと同じ所に出た(一覧を読み直した後かは、まだ確かめていない)。
+2. `archived.json` を置いた `probe-0200 archived` は、置いた約2分後の一覧で、畳まれた「Archived sessions」でなく、ほかと同じ所に出た。ウィンドウを読み直した後も同じ。外から置いた印では、VS Code の一覧のアーカイブにならない。
+3. 一覧から外れる「プログラムから動かすセッション」(会話の記録の `entrypoint` が `sdk-cli` など)にしようと、環境変数 `CLAUDE_CODE_ENTRYPOINT=sdk-cli` を付けて `claude --bg` で始めても、記録は `cli` のままだった。
+4. よって 2.1.352 の拡張機能では、PL が外から PG・QA を一覧から隠す・畳む手段が無い。一覧で隠せるのは、利用者の手の操作(右クリックの Archive・Move to Group・検索・絞り込み)と、設定 `claudeCode.archiveInactiveSessions`(しばらく動かないセッションを自動でアーカイブする)だけ。
 
 ### ADR
 
