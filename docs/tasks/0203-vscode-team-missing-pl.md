@@ -1,6 +1,6 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 設計レビュー済み
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -58,16 +58,17 @@ PC: Reo-Desktop
 
 - 新しいファイル `claude/vscode-team-list/desktop_sessions.py`(R1・R3。ADR 0203-1):
   - `desktop_roots(run=...) -> list[str]`: 動いているデスクトップアプリのユーザーデータのフォルダ。動いているプロセスのコマンドラインから `--user-data-dir=<値>`(値は `"` で囲まれていてもよい)を集め、重ねずに返す。Windows は `powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"name='claude.exe'\").CommandLine"`、ほかは `ps -axo command=`。動かせない・30 秒で終わらないときは空。
-  - `read_stores(roots) -> list[Store]`: `<root>/claude-code-sessions/*/*/` のフォルダごとに、`archived-sessions.idx`(`{"v":1,"archived":[<local の id>...]}`。無い・読めなければ空)に無い `local_*.json` だけを読み(アーカイブした会話のファイルは開かない)、`isArchived` が真でないものを `Record` にする。読めないファイルは飛ばす。
-  - `Record`: `title`(無ければ空)・`cwd`・`cli`(`cliSessionId`。会話を消した後にまだ話しかけていなければ None)・`last`(`lastActivityAt`。無ければ 0)。まだ話しかけていないのは、`cliSessionId` が無いか、`priorCliSessionLeftAt` のキーにあるとき(2026-12-18 にこの PC で、消した直後の PL の保存ファイルの `clearHistory.current` に `cliSessionId` が無いことから)。`cwd` の無いものは捨てる。
-  - `choose(stores, live_ids) -> list[Record]`: `cli` が `live_ids`(`claude agents --json` の `sessionId`)にある Record を持つフォルダの全部の Record。そのフォルダが無ければ、`last` の最も大きい Record を持つ1つのフォルダの Record。Record が1つも無ければ空。(R1-3)
+  - `read_stores(roots) -> list[list[Record]]`: `<root>/claude-code-sessions/*/*/` のフォルダごとに、そのフォルダの Record の並びを返す(1フォルダが1つの並び)。各フォルダで、`archived-sessions.idx`(`{"v":1,"archived":[<local の id>...]}`。無い・読めなければ空)に無い `local_*.json` だけを読み(アーカイブした会話のファイルは開かない)、`isArchived` が真でないものを `Record` にする。読めないファイルは飛ばす。
+  - `Record`: `id`(保存ファイルの名前の `local_…`)・`title`(無ければ空)・`cwd`・`cli`(`cliSessionId`。会話を消した後にまだ話しかけていなければ None)・`last`(`lastActivityAt`。無ければ 0)。まだ話しかけていないのは、`cliSessionId` が無いか、`priorCliSessionLeftAt` のキーにあるとき(2026-12-18 にこの PC で、消した直後の PL の保存ファイルの `clearHistory.current` に `cliSessionId` が無いことから)。`cwd` の無いものは捨てる。
+  - `choose(stores, live_ids) -> list[Record]`: `cli` が `live_ids`(`claude agents --json` の `sessionId`)にある Record を持つフォルダ(`read_stores` の並びの1つ)の全部の Record。そのフォルダが無ければ、`last` の最も大きい Record を持つ1つのフォルダの Record。Record が1つも無ければ空。(R1-3)
   - `read_desktop(live_ids) -> list[Record]`: 上の3つをつなぐ。どこで例外が出ても空を返す。(R3-1)
 - `team_list.py`(R1・R2):
-  - `build_tree` に引数 `desktop: list = ()` を足し、`prepare` の前に、`desktop` の Record のうち、`cli` が `claude agents --json` のどの `sessionId` にも無いものを、行 `{"sessionId": <cli か、None なら "desktop:" と保存ファイルの local の id>, "cwd": <cwd>, "name": <title>, "kind": "interactive", "status": "idle", "openable": <cli が None でない>}` にして、`claude agents --json` の行の後ろに足す。このため Record に `id`(保存ファイルの名前の `local_…`)も持たせる。
+  - `build_tree` に引数 `desktop: list = ()` を足し、`prepare` の前に、`desktop` の Record のうち、`cli` が `claude agents --json` のどの `sessionId` にも無いものを、行 `{"sessionId": <cli か、None なら "desktop:" と保存ファイルの local の id>, "cwd": <cwd>, "name": <title>, "kind": "interactive", "status": "idle", "openable": <cli が None でない>}` にして、`claude agents --json` の行の後ろに足す。
   - `read_updated` は、`sessionId` が `desktop:` で始まる行に None を返す(今の `SESSION_ID` の正規表現で `:` を弾くので、変えなくてよい)。
   - 会話の行のノードに `"openable"`(行の `openable`。無ければ真)を足す。見出しは真。
-  - `main` は、`fetch_agents` の後に `read_desktop(<その sessionId の集まり>)` を読み、`build_tree` に渡す。
+  - `main(argv, run=run_claude, desktop=read_desktop)` にし、`fetch_agents` の後に `desktop(<その sessionId の集まり>)` を読み、`build_tree` に渡す。`tests/test_team_list.py` の `main` を呼ぶテスト(`run_main`・`test_引数のフォルダが無くても動き_nodesを出す`・`test_引数が多ければ…`)は、`desktop=lambda ids: []` を渡す形に直す(この PC のプロセスと保存ファイルを読まず、small のまま)。
 - `extension.js`(R2-2): 会話の行を押したとき、ノードの `openable` が偽なら、`vscode.window.showInformationMessage("この会話は、消した後にまだ話しかけていません。デスクトップアプリで話しかけてください")` を出し、開かず、フォルダも入れ替えない。行を押したときの処理の入口に足す。
+- `install_team_list.py`(R1): `SOURCES` に `desktop_sessions.py` を足す。仕様 `docs/specs/install_team_list.py.md` の6行目のファイルの並びと、`tests/medium_test_install_team_list.py` の34行目のファイルの並びにも足す(足さないと、入れ直した拡張機能で `team_list.py` が import で落ちる)。
 - 仕様 `docs/specs/team_list.py.md`: 設計のコミットで直した(「動いている会話と、プロセスの止まった会話」の行・`openable` の行)。
 
 ### 手順
@@ -92,6 +93,8 @@ PC: Reo-Desktop
 | test_team_list: claude agents に同じ sessionId があれば、保存ファイルの会話を足さない | small | R1-1 |
 | test_team_list: まだ話しかけていない会話は、desktop: の id で openable が偽、updatedAt は null | small | R2-2 |
 | test_team_list: 保存ファイルの会話が無くても、今までと同じツリー | small | R3-1 |
+| test_team_list: main は desktop で渡した関数を、claude agents の sessionId の集まりで呼ぶ | small | R1-1 |
+| medium_test_install_team_list: 入れた拡張機能に desktop_sessions.py がある(今のテストの並びに足す) | medium | R1-1 |
 
 ### サブタスクの前提
 
@@ -99,6 +102,6 @@ PC: Reo-Desktop
 
 ## レビュー
 
-- [ ] 設計に、新しいファイル `desktop_sessions.py` を拡張機能に入れる行が無い。`install_team_list.py` の `SOURCES`・仕様 `docs/specs/install_team_list.py.md`・`medium_test_install_team_list.py` のファイルの並びに無いままだと、手順3で入れ直した拡張機能で `team_list.py` が import で落ち、一覧が「チームの一覧を読めません」だけになる。
-- [ ] `main` が `read_desktop` を直に呼ぶ設計で、差し替える手立てが無い。`tests/test_team_list.py` の `main` のテスト(`test_引数のフォルダが無くても動き_nodesを出す` は `nodes` が空と確かめる)が、この PC のプロセスと保存ファイルを読んで small でなくなり、止まった会話が足されて落ちる。
-- [ ] Nit: `read_stores` の返す `Store` の形が書かれておらず、`Record` の項目の並びに `id` が無い(`team_list.py` の所で後から足している)。
+- [x] 設計に、新しいファイル `desktop_sessions.py` を拡張機能に入れる行が無い。`install_team_list.py` の `SOURCES`・仕様 `docs/specs/install_team_list.py.md`・`medium_test_install_team_list.py` のファイルの並びに無いままだと、手順3で入れ直した拡張機能で `team_list.py` が import で落ち、一覧が「チームの一覧を読めません」だけになる。
+- [x] `main` が `read_desktop` を直に呼ぶ設計で、差し替える手立てが無い。`tests/test_team_list.py` の `main` のテスト(`test_引数のフォルダが無くても動き_nodesを出す` は `nodes` が空と確かめる)が、この PC のプロセスと保存ファイルを読んで small でなくなり、止まった会話が足されて落ちる。
+- [x] Nit: `read_stores` の返す `Store` の形が書かれておらず、`Record` の項目の並びに `id` が無い(`team_list.py` の所で後から足している)。
