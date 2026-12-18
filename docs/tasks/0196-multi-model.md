@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code を土台に進めるかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: VS Code を土台にした開発環境(`0196-multi-model/vscode-env.svg`)で進めるかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [/] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 
 ## ゴール
