@@ -11,11 +11,12 @@
 2. VS Code の拡張機能 Claude Code には、OS の通知を出す設定が無く、会話のタブの点の色(許可を待つと青・隠れたタブで返答を終えるとオレンジ)だけで知らせる。CLI の `preferredNotifChannel` にも Windows の通知を出す値が無い(https://code.claude.com/docs/en/vs-code-guide ・https://code.claude.com/docs/en/vs-code-settings ・https://code.claude.com/docs/en/terminal-config 。2026-12-18 に読んだ)。
 3. フックの `Notification` は許可を約6秒待つと `notification_type: permission_prompt` で、`Stop` は返答を終えると動く。選択肢の質問(`AskUserQuestion`)で動く `Notification` は資料に無いが、`PreToolUse` はそのツールで動く(https://code.claude.com/docs/en/hooks 。2026-12-18 に読んだ)。
 4. 環境変数 `CLAUDE_CODE_ENTRYPOINT` は、デスクトップアプリのセッションで `claude-desktop`、VS Code の会話の画面で `claude-vscode`、`claude --bg` のセッションで `cli` になる(この PC の会話の記録で 2026-12-18 に確かめた)。
+6. VS Code では、PL がバックグラウンドのセッションを `--permission-mode auto` で始め、そのセッションが利用者を待つときは PL に知らせ、PL がそれを止めて会話の画面にタブを開く。動いているバックグラウンドのセッションには、会話の画面から送れない(ADR 0197-1)。
 5. Windows PowerShell 5.1 は、モジュールを入れずに、Windows に入っている WinRT の `ToastNotificationManager` で Windows の通知を出せる(この PC で 2026-12-18 に試した)。
 
 ## 決めたこと
 
-VS Code の会話の画面とバックグラウンドのセッションで、デスクトップアプリが Windows の通知を出す3つの場面に、agent-config のプラグインのフックが、Windows の通知を出す。
+VS Code の会話の画面のセッションで、デスクトップアプリが Windows の通知を出す3つの場面に、agent-config のプラグインのフックが、Windows の通知を出す。
 
 ## 捨てた案
 
@@ -23,6 +24,7 @@ VS Code の会話の画面とバックグラウンドのセッションで、デ
 2. 公式の資料の例の、PowerShell の MessageBox を出す: 押すまで消えないダイアログで、デスクトップアプリの通知と違う形になる。
 3. Windows の通知を出すモジュール(BurntToast など)を入れる: Windows に入っている仕組みで足り(前提5)、利用者の PC ごとに入れる手間が増える。
 4. デスクトップアプリのセッションでもフックが通知を出す: デスクトップアプリの通知と二重になる(前提1)。
+5. バックグラウンドのセッションでも通知を出す: 利用者は通知から許可も回答もできず、利用者を待つことは PL が会話のタブを開いて知らせる(前提6)。
 
 ## 理由
 
