@@ -1,13 +1,13 @@
 # 0202-vscode-notify VS Code でも、利用者を呼んでいるセッションを知らせる
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が、知らせ方を決めて、設計に進めると言う)
-- [ ] 2. 通知を出すフックを作る(依存: 1)(完了条件: テスト一覧の small のテストと lint が通る)
+- [x] 2. 通知を出すフックを作る(依存: 1)(完了条件: テスト一覧の small のテストと lint が通る)
 - [ ] 3. VS Code で3つの場面の通知を確かめる(依存: 2)(完了条件: 利用者が、VS Code の会話の画面で、3つの場面で Windows の通知が出て、押すとその会話のタブが開き、デスクトップアプリでは通知が二重にならないと確かめる)
 
 ## ゴール
@@ -104,6 +104,12 @@ $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell
 ### サブタスクの前提
 
 ## 実装
+
+- `claude/hooks/notify_user_in_vscode.py` を作り、`claude/hooks/hooks.json` に `Notification`(`permission_prompt`)・`PreToolUse`(`AskUserQuestion`)・`Stop` の3つを足し、`README.md` の機能の一覧に1行足した。
+- テスト一覧の11個は `tests/test_notify_user_in_vscode.py`(small)にある。通知を出すかと本文は `toast_text(event, entrypoint, foreground_is_vscode)`、通知の XML は `toast_xml`・PowerShell は `toast_script` で、どれも OS に触らない。
+- 実行したもの: `python -m unittest discover -s tests -p "*test_*.py"`(224 件すべて成功)・`python scripts/lint.py`(ruff・重複の検査とも指摘なし)。
+- 動かして確かめたもの(テストにしない): `toast_script` の出力を PowerShell の構文の解析に通して、エラー 0 件。`CLAUDE_CODE_ENTRYPOINT=claude-desktop` で `main` を別のプロセスで動かして、標準出力・標準エラーが空で終了コード 0。`foreground_is_vscode()` はこの会話の画面が前面のとき False を返した。
+- まだ確かめていないもの(サブタスク3で利用者に見てもらう): 前面が VS Code のときに `foreground_is_vscode()` が True になること、実際に Windows の通知が出て押すと会話のタブが開くこと。
 
 ## レビュー
 
