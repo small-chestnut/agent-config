@@ -2,7 +2,7 @@
 
 使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]
 `claude agents --json` を読み、デスクトップアプリの左の一覧と同じに、SE を「ピン留め済み」に、
-ほかをリポジトリごとの PL の下に並べる。仕様は docs/specs/team_list.py.md。(ADR 0200-2・0201-2・0201-3)
+ほかをリポジトリごとの PL の下に並べる。今のアカウントの会話だけを出す。仕様は docs/specs/team_list.py.md。(ADR 0200-2・0201-2・0201-3・0204-1)
 """
 import glob
 import json
@@ -13,7 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from desktop_sessions import read_desktop
+from account import SESSION_ID, label, read_account, read_owner
+from desktop_sessions import NO_DESKTOP, Desktop, read_desktop
 from emit_json import emit
 
 TEAM_NAME = re.compile(r"^(?P<task>.+) (?P<role>SE|PG|QA)$")
@@ -24,7 +25,6 @@ SEPARATORS = re.compile(r"[\\/]")
 TIMEOUT_SECONDS = 30
 MAX_ARGV_LENGTH = 2  # スクリプト名と、VS Code で開いたフォルダ
 TAB_TITLE_LIMIT = 25  # Claude Code の会話のタブの名前は、これを超えると先頭の24文字に「…」が付く
-SESSION_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 PINNED_ID = "pinned"
 PINNED_LABEL = "ピン留め済み"
 WAITING_IN_PL_NAME = "利用者待ち"
@@ -114,6 +114,23 @@ def no_updated(session_id: str) -> int | None:
     return None
 
 
+def no_owner(session_id: str) -> tuple[str, str] | None:
+    return None
+
+
+def is_other_account(raw, desktop: Desktop, owner, account) -> bool:
+    """`claude agents --json` の行が、今のアカウントでない会話か。(ADR 0204-1)
+    1. 今のアカウントのフォルダの会話の cli なら、今のアカウント。2. ほかのフォルダの会話の cli なら、ほかのアカウント。
+    3. 会話の記録の持ち主が今のアカウントと違えば、ほかのアカウント。4. ほかは、今のアカウント(分からない会話は出す)。"""
+    session_id = raw.get("sessionId") if isinstance(raw, dict) else None
+    if not isinstance(session_id, str) or session_id in {r.cli for r in desktop.records}:
+        return False
+    if session_id in desktop.others:
+        return True
+    found = owner(session_id)
+    return found is not None and found != (account.uuid, account.org)
+
+
 def is_empty_session(raw: dict, updated_at: int | None) -> bool:
     """開けなかったときに Claude Code の拡張機能が作った空の会話か。会話の記録が無く、名前が
     「<cwd の最後のフォルダ名>-<16進数2桁>」。--name で名前を付けて始めたばかりのセッションは、これではない。(ADR 0201-6)"""
@@ -148,13 +165,13 @@ def row_node(raw: dict, children: list, expand: str | None = None, *, descriptio
                 dot=dot, updated_at=updated_at, repo=repo, openable=raw.get("openable", True))
 
 
-def stopped_rows(desktop, raws: list) -> list[dict]:
+def stopped_rows(records, raws: list) -> list[dict]:
     """デスクトップアプリの保存ファイルの会話のうち、claude agents --json に無いものを、会話の行にする。
     まだ話しかけていない会話(cli が None)は、sessionId を `desktop:<保存ファイルの id>` にし、openable を偽にする。(ADR 0203-1)"""
     live = set(session_ids(raws))
     return [{"sessionId": rec.cli or f"desktop:{rec.id}", "cwd": rec.cwd, "name": rec.title, "kind": "interactive",
              "status": "idle", "openable": rec.cli is not None}
-            for rec in desktop if rec.cli not in live]
+            for rec in records if rec.cli not in live]
 
 
 def prepare(raws: list) -> list[dict]:
@@ -232,14 +249,19 @@ class Tree:
         return node(f"repo:{key}", repo["parts"][-1], children, "expanded") if children else None
 
 
-def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, desktop=()) -> dict:
-    """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書 {"nodes": [...], "tabs": {...}} を作る。
-    (ADR 0201-2・0201-3・0201-6)
+def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, desktop=NO_DESKTOP,
+               owner=no_owner, account=None) -> dict:
+    """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書と、今のアカウントの表示
+    {"nodes": [...], "tabs": {...}, "account": "..."} を作る。(ADR 0201-2・0201-3・0201-6・0204-1)
     開けなかったときに作られた空の会話の行は、出さない。リポジトリの見出しは、そのリポジトリの会話の updatedAt の最も新しいものが新しい順(無ければ後ろ、同じなら名前の順)。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)で、順には使わない。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
     (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。
-    desktop は、デスクトップアプリの保存ファイルの会話(desktop_sessions.Record の並び)で、そのうち動いていないものを足す。"""
-    prepared = prepare([*raws, *stopped_rows(desktop, raws)])
+    desktop は、デスクトップアプリの保存ファイルの会話(records)と、ほかのアカウントの会話の cli(others)で、records のうち動いていないものを足す。
+    account が None でなければ、owner(sessionId)(会話の記録の持ち主 (accountUuid, organizationUuid)。分からなければ None)と desktop で、
+    ほかのアカウントの行を捨てる。"""
+    if account is not None:
+        raws = [r for r in raws if not is_other_account(r, desktop, owner, account)]
+    prepared = prepare([*raws, *stopped_rows(desktop.records, raws)])
     updated = {raw["sessionId"]: read_updated(raw["sessionId"]) for raw in prepared}
     rows = [raw for raw in prepared if not is_empty_session(raw, updated[raw["sessionId"]])]
     repos = group_repos(rows)
@@ -257,7 +279,7 @@ def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, de
         heading = tree.repo(key, repos[key], waiting[key])
         if heading:
             nodes.append(heading)
-    return {"nodes": nodes, "tabs": tab_folders(rows)}
+    return {"nodes": nodes, "tabs": tab_folders(rows), "account": label(account)}
 
 
 # ---- ファイルと claude への入出力 ----
@@ -295,13 +317,18 @@ def read_ticket(task: str, base: str) -> tuple[str, str]:
     return read_ticket_lines(path) if path else ("", "")
 
 
+def projects_dir() -> Path:
+    """会話の記録のフォルダ。環境変数 CLAUDE_CONFIG_DIR があればその下の、無ければ `~/.claude` の下の projects。"""
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(config) if config else Path.home() / ".claude") / "projects"
+
+
 def read_updated(session_id: str, projects: Path | None = None) -> int | None:
     """会話の記録 `<projects>/*/<sessionId>.jsonl` の最終更新時刻(ミリ秒)。無い・sessionId に記号があれば None。
-    projects は、省くと、環境変数 CLAUDE_CONFIG_DIR があればその下の、無ければ `~/.claude` の下の projects。(ADR 0201-3・0201-6)"""
+    projects は、省くと projects_dir()。(ADR 0201-3・0201-6)"""
     if not SESSION_ID.match(session_id):
         return None
-    config = os.environ.get("CLAUDE_CONFIG_DIR")
-    root = projects if projects is not None else (Path(config) if config else Path.home() / ".claude") / "projects"
+    root = projects if projects is not None else projects_dir()
     times = []
     for path in glob.glob(os.path.join(glob.escape(str(root)), "*", f"{session_id}.jsonl")):
         try:
@@ -345,7 +372,7 @@ def session_ids(raws: list[dict]) -> list[str]:
     return [r["sessionId"] for r in raws if isinstance(r, dict) and isinstance(r.get("sessionId"), str)]
 
 
-def main(argv: list[str], run=run_claude, desktop=read_desktop) -> int:
+def main(argv: list[str], run=run_claude, desktop=read_desktop, get_account=read_account) -> int:
     if len(argv) > MAX_ARGV_LENGTH:
         print("使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]", file=sys.stderr)
         return 2
@@ -353,7 +380,10 @@ def main(argv: list[str], run=run_claude, desktop=read_desktop) -> int:
 
     def compute() -> dict:
         raws = fetch_agents(run)
-        return build_tree(raws, folder, read_ticket, read_updated, desktop(session_ids(raws)))
+        account = get_account()
+        projects = projects_dir()
+        return build_tree(raws, folder, read_ticket, read_updated, desktop(session_ids(raws), account),
+                          lambda session_id: read_owner(session_id, projects), account)
 
     return emit(compute, (AgentsError,))
 

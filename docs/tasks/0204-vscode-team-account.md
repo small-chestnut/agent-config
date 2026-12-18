@@ -1,6 +1,6 @@
 # 0204-vscode-team-account VS Code のチーム表示と会話が、どの Claude のアカウントで動くかが分かる
 
-ステータス: 設計レビュー済み
+ステータス: 実装中
 PC: Reo-Desktop
 
 ## 進捗

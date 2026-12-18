@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
+import account as account_module
 import desktop_sessions as target
 
 CMDLINE_ROWS = [
@@ -71,6 +72,49 @@ class choose(unittest.TestCase):
     def test_Recordが1つも無ければ空(self):
         self.assertEqual(target.choose([[], []], {"x"}), [])
         self.assertEqual(target.choose([], set()), [])
+
+
+def store(account, org, *records):
+    return target.Store(account=account, org=org, records=list(records))
+
+
+class select_stores(unittest.TestCase):
+    """今のアカウントのフォルダだけを records にし、ほかのフォルダの会話の cli を others にする。(R1-1・R1-2・R1-3)"""
+    ME = account_module.Account(uuid="a1", org="o1", email="me@example.com", org_name="", plan="")
+
+    def setUp(self):
+        self.mine = store("a1", "o1", record("local_a", "cli-a", 100), record("local_b", None, 50))
+        self.work = store("a2", "o2", record("local_c", "cli-c", 900))
+        self.third = store("a3", "o3", record("local_d", "cli-d", 800))
+        self.same_account_other_org = store("a1", "o9", record("local_e", "cli-e", 700))
+
+    def test_今のアカウントのフォルダだけをrecordsにし_ほかのフォルダの会話をothersにする(self):
+        got = target.select_stores([self.mine, self.work, self.third], self.ME, {"cli-c"})
+        self.assertEqual(got, target.Desktop(records=self.mine.records, others={"cli-c", "cli-d"}))
+
+    def test_アカウントが変われば_recordsもothersも変わる(self):
+        other_me = account_module.Account(uuid="a3", org="o3", email="x@example.com", org_name="", plan="")
+        got = target.select_stores([self.mine, self.work, self.third], other_me, set())
+        self.assertEqual(got, target.Desktop(records=self.third.records, others={"cli-a", "cli-c"}))
+
+    def test_同じアカウントでも組織が違えば_ほかのフォルダ(self):
+        got = target.select_stores([self.mine, self.same_account_other_org], self.ME, set())
+        self.assertEqual((got.records, got.others), (self.mine.records, {"cli-e"}))
+
+    def test_今のアカウントのフォルダの中で_動いている会話のあるフォルダを選ぶ(self):
+        second = store("a1", "o1", record("local_f", "cli-f", 10))
+        got = target.select_stores([self.mine, second], self.ME, {"cli-f"})
+        self.assertEqual(got.records, second.records)
+
+    def test_今のアカウントのフォルダが無ければ_recordsは空でothersに全部(self):
+        got = target.select_stores([self.work], self.ME, set())
+        self.assertEqual(got, target.Desktop(records=[], others={"cli-c"}))
+
+    def test_アカウントがNoneなら_今までどおり_全部のフォルダから選びothersは空(self):
+        got = target.select_stores([self.mine, self.work], None, set())
+        self.assertEqual(got, target.Desktop(records=self.work.records, others=set()))
+        got = target.select_stores([self.mine, self.work], None, {"cli-a"})
+        self.assertEqual(got, target.Desktop(records=self.mine.records, others=set()))
 
 
 class record_of(unittest.TestCase):
