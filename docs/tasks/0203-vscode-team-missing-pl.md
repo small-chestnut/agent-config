@@ -1,6 +1,6 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
