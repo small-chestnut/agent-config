@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code で開いたフォルダの外(LogiFee など)のセッションのファイルツリーを、どう出すかの答え [0201-follow-chosen-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: 変えたファイルの一覧(フォルダの形)・緑と赤の差分・関数の道筋を出す案(ほかの道具の見せ方をまねた案)でよいかの答え [0201-follow-chosen-team SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0201-1 がコミットされている)
 - [x] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
 - [x] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある。途中で、話しているチームを自動で出す形に要件が変わった)
@@ -143,14 +143,20 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 
 ### サブタスクの前提
 
+### 設計への問い
+
+- 会話のタブの名前が26文字以上のとき、前に出ている会話の行を決められない(R14-2)。Claude Code の会話のタブは、名前が26文字以上なら先頭の24文字に「…」を付けるので、同じタスクの SE・PG・QA(`0201-follow-chosen-team SE` は26文字で、`0201-follow-chosen-team …` になる)は、タブの名前が同じになる。`tabs` の辞書は、同じ cwd なので書き換えの見張りには困らないが、設計の「`TreeView.reveal` で選ばれた色にする」と、「前に出ている会話のタブのセッションを既読にする」は、どの行かが決まらない。今の実装は、決まらなければ、行を選ばず、既読にもしない(間違った行を選ばないため)。このため、タスク名が長い(21文字以上の)チームは、前に出ている会話の行が選ばれた色にならず、そのチームの idle の行の青が、会話を見ていても消えない。どうするかを決めてほしい。案: (1) このまま(決まらなければ何もしない)。(2) 同じ名前の行のうち、SE の行(「ピン留め済み」の下)を選び、既読にする。(3) 同じ名前の行を全部、既読にし、行は選ばない。
+
 ## 実装
 
-サブタスク2(手順2)。`team_list.py` のノードに `follow` を足し(`follow_folder`)、`extension.js`・`package.json` に目のボタン2つと、表示中の行の目のマーク(`iconPath`)を足した。
+サブタスク5(手順2)。0201-1 の目のボタン・`follow`・`fileChangeFollower` を書く所を全部消し、設計の 0201-2・0201-3 のとおりに作り直した。
 
-- 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)216 件、すべて成功。追加した small は `tests/test_team_list.py` の 追うチームのフォルダ 3件(設計のテスト一覧の2行ぶん)。
-- lint: `python scripts/lint.py` 成功(重複 0)。`node --check extension.js` も成功。
-- 設計との差: なし。`fileChangeFollower.enable` が無いときは、設定を書き換える前に確かめて「File Change Follower が入っていません」を出す(設計は順を決めていない)。
-- 手順3(VS Code での確かめ)は、まだしていない。
+- `team_list.py`: 出力を `{"nodes", "tabs"}` にした。並びは「ピン留め済み」(全部の SE)と、リポジトリごとの見出し・PL・PL の下の PG・QA・ほかの会話。ノードに `dot`(`orange`・`gray`・`idle`・null)と `updatedAt`(`read_updated` が、`~/.claude/projects/*/<sessionId>.jsonl` の最終更新時刻をミリ秒で返す)を足し、`tabs` に、会話のタブの名前から cwd を引く辞書を出す。
+- `extension.js`・`package.json`・`resources/blank.svg`: 点を `FileDecorationProvider`(`●`と色)で出し、未読の青を `updatedAt` と既読にした時刻で決め、前に出ている会話の行を `TreeView.reveal`(`getParent` を足した)で選ぶ。前に出ている会話のタブのフォルダを `createFileSystemWatcher` で見張り、書き換わったファイルを、会話のタブの右に、プレビューで・注意を移さずに開き、変わった行を真ん中に出して2秒色を付ける。ステータスバーの目で、止める・また始める。`package.json` に、`activationEvents: onStartupFinished`(一覧が見えていなくても30秒ごとに読み直して見張るため)と、`agentConfigTeamList.toggleWatch` を足し、目のボタンのコマンドとメニューを消した。
+- テスト: `tests/test_team_list.py` を、新しい並び・説明・点・`tabs` のテストに書き直し(0201-1 の `follow` と 0200 の並びのテストは消した)、`tests/medium_test_team_list.py` に `read_updated` の5件を足し、`tests/medium_test_install_team_list.py` の .vsix のファイル一覧に `resources/blank.svg` を足した。
+- 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)228 件、すべて成功。`python scripts/lint.py` 成功。`node --check extension.js` と、`vscode` を偽物にして `activate` を動かし、本物の `claude agents --json` で、前に出ているタブの名前から cwd が引かれ、そのフォルダを見張り始め、点が付くことを確かめた。VS Code の中では、まだ動かしていない(手順6)。
+- 設計が決めていなかったので、こうした: 「ピン留め済み」の見出しは SE が1つも無ければ出さない。リポジトリの見出しは、SE しか無くて出す行が無ければ出さない。会話の行のアイコンは、`resourceUri` を付けるとファイルのアイコンが付くので、透明な `blank.svg` にした(行の頭に、アイコンの幅の空きができる。手順6で見る)。止めたときも、ステータスバーに `$(eye-closed)` を出す(出さないと、また始められない)。タイマー・ファイルの中身の覚えは、フォルダを替えたら捨てる。`team_list.py` は、チケットの「ステータス」を、もう一覧に出さないが、読む関数はそのまま。
+- 設計への問いが1つ、設計の節の末尾にある(会話のタブの名前が長いとき、行を選べない)。
 
 ### 利用者と確かめた結果(手順3・途中)
 
