@@ -1,6 +1,6 @@
 # 0196-multi-model VS Code で task-team を動かし、書き換えを追う
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
