@@ -119,18 +119,27 @@ def no_updated(session_id: str) -> int | None:
     return None
 
 
+def is_empty_session(raw: dict, updated_at: int | None) -> bool:
+    """開けなかったときに Claude Code の拡張機能が作った空の会話か。会話の記録が無く、名前が
+    「<cwd の最後のフォルダ名>-<16進数2桁>」。--name で名前を付けて始めたばかりのセッションは、これではない。(ADR 0201-6)"""
+    folder = path_parts(raw["cwd"])[-1]
+    return updated_at is None and re.fullmatch(re.escape(folder) + r"-[0-9a-f]{2}", raw["name"]) is not None
+
+
 def node(id_: str, label: str, children: list, expand: str | None = None, *,
          description: str = "", tooltip: str = "", session_id: str | None = None,
-         dot: str | None = None, updated_at: int | None = None) -> dict:
-    """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。"""
+         dot: str | None = None, updated_at: int | None = None, repo: str | None = None) -> dict:
+    """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。repo は、会話の行のリポジトリのパス。"""
     if expand is None:
         expand = "collapsed" if children else "none"
     return {"id": id_, "label": label, "description": description, "tooltip": tooltip,
-            "sessionId": session_id, "dot": dot, "updatedAt": updated_at, "expand": expand, "children": children}
+            "sessionId": session_id, "dot": dot, "updatedAt": updated_at, "repo": repo,
+            "expand": expand, "children": children}
 
 
 def row_node(raw: dict, children: list, expand: str | None = None, *, description: str = "",
-             waiting: str = "", dot: str | None = None, updated_at: int | None = None) -> dict:
+             waiting: str = "", dot: str | None = None, updated_at: int | None = None,
+             repo: str | None = None) -> dict:
     """会話の行のノード。ツールチップは、名前と、利用者待ちの文と、バックグラウンドの注意。"""
     lines = [raw["name"]]
     if waiting:
@@ -139,7 +148,7 @@ def row_node(raw: dict, children: list, expand: str | None = None, *, descriptio
         lines.append(BACKGROUND_TIP)
     return node(raw["sessionId"], raw["name"] or raw["sessionId"][:8], children, expand,
                 description=description, tooltip="\n".join(lines), session_id=raw["sessionId"],
-                dot=dot, updated_at=updated_at)
+                dot=dot, updated_at=updated_at, repo=repo)
 
 
 def prepare(raws: list) -> list[dict]:
@@ -172,16 +181,16 @@ def group_repos(rows: list[dict]) -> dict[str, dict]:
 
 
 class Tree:
-    """会話の行のノードを作る。チケットの利用者待ちと記録の更新時刻を、行ごとに引く。"""
+    """会話の行のノードを作る。updated は、sessionId → 会話の記録の最終更新時刻。"""
 
-    def __init__(self, read_ticket, read_updated):
+    def __init__(self, read_ticket, updated: dict[str, int | None]):
         self.read_ticket = read_ticket
-        self.read_updated = read_updated
+        self.updated = updated
 
-    def row(self, raw: dict, children: list, expand: str | None = None, *, description: str = "",
+    def row(self, raw: dict, repo: dict, children: list, expand: str | None = None, *, description: str = "",
             waiting: str = "", is_waiting: bool = False) -> dict:
         return row_node(raw, children, expand, description=description, waiting=waiting,
-                        dot=dot_of(raw, is_waiting), updated_at=self.read_updated(raw["sessionId"]))
+                        dot=dot_of(raw, is_waiting), updated_at=self.updated[raw["sessionId"]], repo=repo["path"])
 
     def tickets(self, repo: dict) -> dict[str, str]:
         """リポジトリのタスクごとの、チケットの利用者待ち(無ければ空)。"""
@@ -199,20 +208,19 @@ class Tree:
         for name, key, se in sorted(found, key=lambda f: (f[0], f[1])):
             pls = repos[key]["pl"]
             tip = waiting[key][name]
-            rows.append(self.row(se, [], description=f"{pls[0]['name']} の下" if len(pls) == 1 else "",
+            rows.append(self.row(se, repos[key], [], description=f"{pls[0]['name']} の下" if len(pls) == 1 else "",
                                  waiting=tip, is_waiting=bool(tip)))
         return rows
 
     def repo(self, key: str, repo: dict, waiting: dict[str, str]) -> dict | None:
         """リポジトリの見出し。PL が1つなら PL の下に、0か2つ以上なら PL と並べて、PG・QA(タスクの名前の順)とほかの会話を置く。
         出す行が無ければ None。(ADR 0201-3)"""
-        below = [self.row(m, [], is_waiting=bool(waiting[name]))
-                 for name in sorted(repo["tasks"]) for m in repo["tasks"][name]["members"]]
-        below += [self.row(raw, []) for raw in repo["others"]]
+        below = [self.row(m, repo, []) for name in sorted(repo["tasks"]) for m in repo["tasks"][name]["members"]]
+        below += [self.row(raw, repo, []) for raw in repo["others"]]
         pls = repo["pl"]
 
         def pl_row(raw, kids):
-            return self.row(raw, kids, "expanded" if kids else "none", is_waiting=WAITING_IN_PL_NAME in raw["name"])
+            return self.row(raw, repo, kids, "expanded" if kids else "none", is_waiting=WAITING_IN_PL_NAME in raw["name"])
 
         children = [pl_row(pls[0], below)] if len(pls) == 1 else [pl_row(raw, []) for raw in pls] + below
         return node(f"repo:{key}", repo["parts"][-1], children, "expanded") if children else None
@@ -220,13 +228,15 @@ class Tree:
 
 def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated) -> dict:
     """claude agents --json の行から、描くツリーと、会話のタブの名前から cwd を引く辞書 {"nodes": [...], "tabs": {...}} を作る。
-    (ADR 0201-2・0201-3)
-    folder は、VS Code で開いた1つ目のフォルダ(無ければ空)。それを含むリポジトリを先に出す。
+    (ADR 0201-2・0201-3・0201-6)
+    開けなかったときに作られた空の会話の行は、出さない。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)。それを含むリポジトリを先に出す。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
     (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。"""
-    rows = prepare(raws)
+    prepared = prepare(raws)
+    updated = {raw["sessionId"]: read_updated(raw["sessionId"]) for raw in prepared}
+    rows = [raw for raw in prepared if not is_empty_session(raw, updated[raw["sessionId"]])]
     repos = group_repos(rows)
-    tree = Tree(read_ticket, read_updated)
+    tree = Tree(read_ticket, updated)
     waiting = {key: tree.tickets(repo) for key, repo in repos.items()}
     current = {key for key, repo in repos.items() if folder and contains(repo["parts"], folder)}
     nodes = []
@@ -277,10 +287,11 @@ def read_ticket(task: str, base: str) -> tuple[str, str]:
 
 def read_updated(session_id: str, projects: Path | None = None) -> int | None:
     """会話の記録 `<projects>/*/<sessionId>.jsonl` の最終更新時刻(ミリ秒)。無い・sessionId に記号があれば None。
-    projects は、省くと `~/.claude/projects`。(ADR 0201-3)"""
+    projects は、省くと、環境変数 CLAUDE_CONFIG_DIR があればその下の、無ければ `~/.claude` の下の projects。(ADR 0201-3・0201-6)"""
     if not SESSION_ID.match(session_id):
         return None
-    root = projects if projects is not None else Path.home() / ".claude" / "projects"
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    root = projects if projects is not None else (Path(config) if config else Path.home() / ".claude") / "projects"
     times = []
     for path in glob.glob(os.path.join(glob.escape(str(root)), "*", f"{session_id}.jsonl")):
         try:

@@ -15,6 +15,8 @@ const PINNED_ID = "pinned"; // team_list.py の「ピン留め済み」の見出
 const DEBOUNCE_MS = 150;
 const CHANGED_REFRESH_MS = 1000;
 const BASE_SCHEME = "agent-config-base";
+const PENDING_KEY = "pendingOpen"; // 別のリポジトリの会話を開くために、ウィンドウのフォルダを入れ替えている間の覚え書き(ADR 0201-6)
+const PENDING_TTL_MS = 60000;
 const NO_CHAT_MESSAGE = "会話のタブを開くと、そのセッションが変えたファイルが並びます";
 const MAX_REMEMBERED_FILES = 200;
 const EXPAND = {
@@ -71,6 +73,27 @@ function firstChangedLine(before, after) {
   return Math.min(line, b.length - 1);
 }
 
+// パスを比べる形にする(区切りは /・終わりの区切りなし・大文字と小文字を区別しない)
+function normalizePath(p) {
+  return p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+}
+
+// folder が、リポジトリ repo のフォルダか、その下か
+function isInside(folder, repo) {
+  const f = normalizePath(folder);
+  const r = normalizePath(repo);
+  return f === r || f.startsWith(`${r}/`);
+}
+
+// repo を1つ目にした、フォルダの並び(続くのは、今のフォルダのうち repo でないもの。今の順)
+function foldersAfterSwitch(current, repo) {
+  return [repo, ...current.filter((f) => normalizePath(f) !== normalizePath(repo))];
+}
+
+function sameFolders(a, b) {
+  return a.length === b.length && a.every((f, i) => normalizePath(f) === normalizePath(b[i]));
+}
+
 // フォルダからの相対パス(区切りは /)
 function relativePath(folder, uri) {
   return path.relative(folder, uri.fsPath).split(path.sep).join("/");
@@ -121,6 +144,7 @@ class TeamTree {
       item.dot = node.dot;
       item.updatedAt = node.updatedAt;
       item.pinned = Boolean(parent && parent.id === PINNED_ID);
+      item.repo = node.repo; // その行のリポジトリのパス
       item.resourceUri = vscode.Uri.from({ scheme: DECORATION_SCHEME, path: `/${node.sessionId}` });
       item.iconPath = this.blankIcon; // 無いと、ファイルのアイコンが付く
       item.command = { command: "agentConfigTeamList.open", title: "会話のタブを開く", arguments: [node.sessionId] };
@@ -340,6 +364,7 @@ class ChatFollower {
     this.chat = null; // 最後に前に出た会話のタブ { name, column }
     this.folder = null; // 見張るフォルダ(見張らないなら null)
     this.paused = false;
+    this.isUsable = () => true; // 会話のタブの名前が、このウィンドウで使えるセッションのものか(activate が決める)
     this.watcher = null;
     this.timers = new Map(); // ファイル → まとめて待つタイマー
     this.refreshTimer = null; // 変えたファイルの一覧を読み直すタイマー
@@ -359,7 +384,7 @@ class ChatFollower {
   // 前に出ているタブが会話のタブなら、見張るフォルダを引き直す。会話のタブでなければ変えない
   update() {
     const chat = chatTab();
-    if (chat) this.chat = chat;
+    if (chat && this.isUsable(chat.name)) this.chat = chat;
     if (!this.chat) return;
     const folder = this.tabs[this.chat.name];
     this.watch(typeof folder === "string" ? folder : null);
@@ -494,6 +519,48 @@ class ChatFollower {
   }
 }
 
+// ウィンドウのフォルダの絶対パス(1つ目から)
+function windowFolders() {
+  return (vscode.workspace.workspaceFolders || []).map((folder) => folder.uri.fsPath);
+}
+
+// そのリポジトリの会話は、このウィンドウの1つ目のフォルダのリポジトリなら、会話のタブに開ける(ADR 0201-6)
+function inWindowRepo(repo) {
+  const first = windowFolders()[0];
+  return Boolean(first) && isInside(first, repo);
+}
+
+// 別のリポジトリの会話の行を押した。開く会話と並べ替えた後のフォルダの並びを覚え、ウィンドウのフォルダを入れ替える。
+// 1つ目のフォルダが変わると、VS Code が拡張機能を読み直すので、開くのは resumePending
+async function switchWindow(context, item) {
+  const current = windowFolders();
+  const folders = foldersAfterSwitch(current, item.repo);
+  const index = current.findIndex((f) => normalizePath(f) === normalizePath(item.repo));
+  const head = index < 0 ? [] : current.slice(0, index);
+  await context.globalState.update(PENDING_KEY, { sessionId: item.sessionId, repo: item.repo, folders, at: Date.now() });
+  const ok = vscode.workspace.updateWorkspaceFolders(
+    0, index < 0 ? 0 : index + 1, { uri: vscode.Uri.file(item.repo) }, ...head.map((f) => ({ uri: vscode.Uri.file(f) })));
+  if (!ok) {
+    await context.globalState.update(PENDING_KEY, undefined);
+    vscode.window.showErrorMessage(`${path.basename(item.repo)} に切り替えられませんでした`);
+  }
+}
+
+// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、その会話を開く。
+// 並びが違うウィンドウは触らない(全部のウィンドウで共有されるため)。60秒を過ぎたものは、開かずに消す
+async function resumePending(context) {
+  const pending = context.globalState.get(PENDING_KEY);
+  if (!pending) return;
+  const valid = typeof pending.sessionId === "string" && Array.isArray(pending.folders) && typeof pending.at === "number";
+  if (!valid || Date.now() - pending.at > PENDING_TTL_MS) {
+    await context.globalState.update(PENDING_KEY, undefined);
+    return;
+  }
+  if (!sameFolders(windowFolders(), pending.folders)) return;
+  await context.globalState.update(PENDING_KEY, undefined);
+  await vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + pending.sessionId));
+}
+
 function activate(context) {
   const script = path.join(context.extensionPath, "team_list.py");
   const tree = new TeamTree(vscode.Uri.joinPath(context.extensionUri, "resources", "blank.svg"));
@@ -503,6 +570,11 @@ function activate(context) {
   const view = vscode.window.createTreeView("agentConfigTeamList", { treeDataProvider: tree });
   const changedView = vscode.window.createTreeView("agentConfigChanged", { treeDataProvider: changed });
   changed.view = changedView;
+  follower.isUsable = (name) => {
+    const id = tree.sessionForTab(name, lastPressed);
+    const item = id && tree.bySession.get(id);
+    return !item || !item.repo || inWindowRepo(item.repo);
+  };
   const readAt = new Map(); // sessionId → そのセッションを既読にした時刻
   let lastPressed = null; // 利用者が一覧で最後に押した行の sessionId
   let started = false;
@@ -561,6 +633,8 @@ function activate(context) {
       lastPressed = sessionId;
       readAt.set(sessionId, Date.now());
       dots.update(tree.bySession, readAt);
+      const item = tree.bySession.get(sessionId);
+      if (item && item.repo && !inWindowRepo(item.repo)) return switchWindow(context, item);
       return vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + sessionId));
     }),
     vscode.commands.registerCommand("agentConfigTeamList.toggleWatch", () => follower.toggle()),
@@ -569,8 +643,9 @@ function activate(context) {
   );
   changed.render();
   sync();
+  resumePending(context);
 }
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, isSkipped, firstChangedLine, tabTitle };
+module.exports = { activate, deactivate, isSkipped, firstChangedLine, tabTitle, normalizePath, isInside, foldersAfterSwitch, sameFolders };

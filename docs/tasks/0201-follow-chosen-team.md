@@ -1,6 +1,6 @@
 # 0201-follow-chosen-team 話しているセッションの書き換えを、会話の右のエディタに出す
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -12,7 +12,7 @@ PC: Reo-Desktop
 - [x] 4. 話しているチームの書き換えを会話の横に出す形に、設計を作り直す(完了条件: 設計の節と ADR 0201-2 がコミットされている)
 - [x] 5. 会話のタブを切り替えると、そのチームの書き換えが会話の横に出るようにする(依存: 4)(完了条件: 手順1・2が済み、small と medium のテストと lint が通る)
 - [x] 7. 話しているセッションが変えたファイルをフォルダの形で並べ、エディタに緑と赤の差分と関数の道筋を出す(依存: 5)(完了条件: 手順4が済み、small と medium のテストと lint が通る)
-- [/] 8. 別のリポジトリの会話の行を押すと、ウィンドウの1つ目のフォルダを入れ替えて開く(方法 B)・点の橙と空の会話を直す(依存: 7)(完了条件: 手順5が済み、small と medium のテストと lint が通る)
+- [x] 8. 別のリポジトリの会話の行を押すと、ウィンドウの1つ目のフォルダを入れ替えて開く(方法 B)・点の橙と空の会話を直す(依存: 7)(完了条件: 手順5が済み、small と medium のテストと lint が通る)
 - [ ] 6. VS Code で、2つのリポジトリの3つのチームの会話を切り替えて、書き換えが会話の横に出るのを確かめる(依存: 5)(完了条件: 手順3の結果が「実装」の節にある)
 
 ## ゴール
@@ -224,6 +224,14 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 - テスト: `tests/test_changed_files.py`(small 16件)、`tests/medium_test_changed_files.py`(medium 7件。一時フォルダの本物の git で、ブランチを切って変えたファイル・新しいファイル・作業ツリーの変更・ignore・バイナリ・サブフォルダ・日本語の名前・git でないフォルダ・行の数え方)を足し、`tests/medium_test_install_team_list.py` の .vsix のファイル一覧を直した。
 - 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)251 件、すべて成功。`python scripts/lint.py` 成功(重複 0)。`node --check extension.js` と、`vscode` を偽物にして `activate` を動かし、本物の `claude agents --json` と `changed_files.py` で、タブの名前から見張るフォルダが決まり、「変えたファイル」に27件のフォルダの形の木と見出しの説明が出て、ファイルが書き換わると、`vscode.diff` が会話のタブの右の列(`viewColumn` 2)に、左を `agent-config-base`・右をそのファイルで呼ばれ、その行が `reveal` されることを確かめた。VS Code の中では、まだ動かしていない(手順6)。
 - 設計が決めていなかったので、こうした: 新しいファイルは、`ls-files` の行の数。消されたファイルは `numstat` に出るので「変えたファイル」に並ぶが、押しても差分は開かない(右側のファイルが無いため)。行を押したとき・前の中身が無いときは、選択を置かない(前の中身が無ければ、先頭に置く)。差分が開いたあとの選択は、右側のエディタが見つかるまで最大 0.3 秒待つ。
+
+サブタスク8(手順5・R14-3・R14-7・ADR 0201-6)。方法 B(別のリポジトリの会話の行を押すと、ウィンドウの1つ目のフォルダを入れ替えて開く)と、確かめで見つかった違いの直し。
+
+- `team_list.py`: 会話の行のノードに `repo`(その行のリポジトリのパス)を足した。会話の記録が無く(`updatedAt` が null)、名前が「<cwd の最後のフォルダ名>-<16進数2桁>」の行(開けなかったときに作られた空の会話)は、一覧にも `tabs` にも出さない(`is_empty_session`)。橙の点は、PL(名前に「利用者待ち」)と、チケットの利用者待ちのある SE だけにし、PG・QA は状態の点のままにした。`read_updated` は、`CLAUDE_CONFIG_DIR` があればその下の、無ければ `~/.claude` の下の `projects` を読む。
+- `extension.js`: 会話の行を押したとき、その行の `repo` が1つ目のフォルダのリポジトリ(`isInside`。大文字と小文字・区切りを区別しない)でなければ、`switchWindow` が、`globalState` の `pendingOpen`(会話の id・`repo`・並べ替えた後のフォルダの並び・時刻)を書き、`updateWorkspaceFolders` で「`repo`、続いて今のフォルダのうち `repo` でないもの」にする(`repo` が今のフォルダにあれば、その手前までの範囲だけを入れ替える)。`false` なら覚え書きを消して「<リポジトリの名前> に切り替えられませんでした」を出す。拡張機能が始まったとき、`resumePending` が、覚え書きが60秒以内で、自分のフォルダの並びが同じなら、消して会話を開く。並びが違うウィンドウは触らず、60秒を過ぎたものは開かずに消す。前に出ている会話のタブのセッションの `repo` が1つ目のフォルダのリポジトリでなければ、見張るフォルダを変えない(`isUsable`)。
+- テスト: `tests/test_team_list.py` に、`repo`・空の会話・`tabs` から外すこと・橙の変更を足し(橙の古いテストは直した)、`tests/medium_test_team_list.py` に `CLAUDE_CONFIG_DIR` の2件を足した。
+- 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)258 件、すべて成功。`python scripts/lint.py` 成功。`node --check extension.js` と、純粋な関数(`isInside`・`foldersAfterSwitch`・`sameFolders`・`normalizePath`)を node で確かめ、`vscode` を偽物にして `activate` を動かし、本物の `claude agents --json` で、agent-config のウィンドウで LogiFee PL の行を押すと `pendingOpen` が書かれて `updateWorkspaceFolders(0, 0, LogiFee)` が呼ばれること、フォルダが並べ替わったウィンドウの始まりで、覚え書きが消えて会話の URI が開かれること、フォルダの並びが違うウィンドウは覚え書きに触らないこと、60秒を過ぎたものが開かずに消えることを確かめた。VS Code の中では、まだ動かしていない(手順3の確かめ)。
+- 設計が決めていなかったので、こうした: `updateWorkspaceFolders` の範囲は、全部を消して入れ直さず、`repo` が今のフォルダにあれば、その手前までだけを入れ替える。覚え書きが壊れているとき(型が違う)は、開かずに消す。入れ替えの後に会話を開くとき、Claude Code の拡張機能が準備できるまで待つことはしない(`openExternal` の URI で起こされるため)。
 
 ### 利用者と確かめた結果(手順3・途中)
 

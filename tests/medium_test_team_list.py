@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
 import team_list
@@ -102,6 +103,25 @@ class 会話の記録の最終更新時刻(unittest.TestCase):
         for bad in ("../proj-a/abc", "a*", "", "abc.jsonl\\x"):
             with self.subTest(session_id=bad):
                 self.assertIsNone(self.read(bad))
+
+    def test_CLAUDE_CONFIG_DIRがあれば_その下のprojectsを読む(self):
+        config = self.projects / "config"
+        path = config / "projects" / "p" / "abc.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}\n", encoding="utf-8")
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(config)}):
+            self.assertEqual(team_list.read_updated("abc"), 1_700_000_000_000)
+
+    def test_CLAUDE_CONFIG_DIRが無ければ_ホームの下の_claudeのprojectsを読む(self):
+        home = self.projects / "home"
+        path = home / ".claude" / "projects" / "p" / "abc.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}\n", encoding="utf-8")
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(Path, "home", return_value=home):
+            self.assertEqual(team_list.read_updated("abc"), 1_700_000_000_000)
 
 
 if __name__ == "__main__":
