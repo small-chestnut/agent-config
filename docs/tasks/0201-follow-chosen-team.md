@@ -149,14 +149,14 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 
 - `claude/vscode-team-list/changed_files.py`(新しく作る・PG)(R14-8): `python changed_files.py <フォルダ>` で、そのフォルダの git の作業ツリーが、タスクを始めたときから変えたファイルを、フォルダの形の JSON にして出す。
   - 始めたときは、`git merge-base HEAD <既定のブランチ>`(既定のブランチは `git symbolic-ref refs/remotes/origin/HEAD`、無ければ `main`)。それも無ければ `HEAD`。
-  - 変えたファイルは、`git diff --numstat <始めたとき>`(作業ツリーとの比較。足した行と消した行の数)と、`git ls-files --others --exclude-standard`(新しいファイル。足した行はその行の数)。
+  - 変えたファイルは、`git diff --numstat --no-renames --relative <始めたとき>`(作業ツリーとの比較。足した行と消した行の数)と、`git ls-files --others --exclude-standard`(新しいファイル。足した行はその行の数)。
   - 出力: `{"base": "<コミット>", "added": <合計>, "removed": <合計>, "nodes": [<ノード>]}`。<ノード> はフォルダなら `{"label", "path", "children"}`、ファイルなら `{"label", "path", "added", "removed"}`(`path` はフォルダからの相対パス、区切りは `/`)。フォルダもファイルも名前の順で、フォルダが先。git のフォルダでないか、git が失敗したら `{"error": "<1行の理由>"}` を出し、終了コード 0。
 - `extension.js`・`package.json`(PG)(R14-8):
   - 「チーム」の下に、2つ目のツリービュー「変えたファイル」を足す。見出しの説明は「<見張っている会話のタブの名前> <件数>件 +<足した行> −<消した行>」。見張っていないときは、「会話のタブを開くと、そのセッションが変えたファイルが並びます」の1行だけを出す。
   - 見張るフォルダが変わったときと、見張るフォルダのファイルが書き換わったとき(1秒待ってまとめる)に、`changed_files.py` を走らせて描き直す。フォルダは全部開いた状態にする。ファイルの行の説明は「+<足した行> −<消した行>」。
   - 書き換わったファイルを開くとき、そのファイルの行を `reveal(<行>, { select: true, focus: false })` で選ばれた色にする(今どこか)。そのため `getParent` を持つ。
   - ファイルの行を押すと、書き換わったときと同じに、そのファイルの差分を会話の右に開く。
-  - 書き換わったファイルは、`showTextDocument` の代わりに、`vscode.diff(<始めたときの中身の URI>, <ファイルの URI>, "<ファイル名>(タスクを始めたときから)", { viewColumn: <会話のタブのグループの viewColumn + 1>, preserveFocus: true, preview: true })` で開く。始めたときの中身は、`TextDocumentContentProvider`(スキーム `agent-config-base`)が `git show <base>:<相対パス>` で返す(新しいファイルは空)。差分のエディタは、足した行を緑・消した行を赤で出し、狭いグループでは1列(インライン)で出る(VS Code の既定の `diffEditor.useInlineViewWhenSpaceIsLimited`)。
+  - 書き換わったファイルは、`showTextDocument` の代わりに、`vscode.diff(<始めたときの中身の URI>, <ファイルの URI>, "<ファイル名>(タスクを始めたときから)", { viewColumn: <会話のタブのグループの viewColumn + 1>, preserveFocus: true, preview: true })` で開く。始めたときの中身は、`TextDocumentContentProvider`(スキーム `agent-config-base`)が `git show <base>:./<相対パス>`(`git show` を見張るフォルダで走らせ、`./` でそのフォルダからのパスにする) で返す(新しいファイルは空)。差分のエディタは、足した行を緑・消した行を赤で出し、狭いグループでは1列(インライン)で出る(VS Code の既定の `diffEditor.useInlineViewWhenSpaceIsLimited`)。
   - 開いた後、そのグループで見えている、そのファイルの `TextEditor` の選択を、今変わった行の先頭に置き、`revealRange` の `InCenter` で真ん中に出す。エディタの上の道筋に、どの関数の中かが出る。前の2秒の色付けはやめる(差分の色で足りる)。
 - `docs/specs/changed_files.py.md`(SE): 上の `changed_files.py` の振る舞い。`docs/specs/team_list.py.md` の extension.js の所に、「変えたファイル」のツリービューと差分の開き方を足す。
 
@@ -224,5 +224,5 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 
 ここから下は、R14-8 の設計(2369649・cf2c279。ADR 0201-4)への設計レビュー。
 
-- [ ] `git diff --numstat <base>` は、既定で名前の変更を見つけ、パスを `src/{a.py => b.py}` の形で出す。そのままフォルダの形にすると、開けない行ができ、`git show <base>:<相対パス>` も失敗する。`--no-renames` を付けるか、新しいパスを読むことを設計と仕様に書く。
-- [ ] `git diff --numstat` のパスはリポジトリの一番上からで、`git ls-files --others` は引数のフォルダからなので、セッションの cwd がリポジトリの下のフォルダだと、`path` が「引数のフォルダからの相対パス」にならない。`git show <base>:<相対パス>` も一番上からのパスが要る。`--relative` と `git show <base>:./<相対パス>` を使うか、一番上からのパスにそろえることを設計と仕様に書く。
+- [x] `git diff --numstat <base>` は、既定で名前の変更を見つけ、パスを `src/{a.py => b.py}` の形で出す。そのままフォルダの形にすると、開けない行ができ、`git show <base>:./<相対パス>`(`git show` を見張るフォルダで走らせ、`./` でそのフォルダからのパスにする) も失敗する。`--no-renames` を付けるか、新しいパスを読むことを設計と仕様に書く。(直した所: 設計と仕様の git diff に --no-renames を付けた。名前の変更は、消したファイルと新しいファイルとして出る。)
+- [x] `git diff --numstat` のパスはリポジトリの一番上からで、`git ls-files --others` は引数のフォルダからなので、セッションの cwd がリポジトリの下のフォルダだと、`path` が「引数のフォルダからの相対パス」にならない。`git show <base>:./<相対パス>`(`git show` を見張るフォルダで走らせ、`./` でそのフォルダからのパスにする) も一番上からのパスが要る。`--relative` と `git show <base>:./<相対パス>` を使うか、一番上からのパスにそろえることを設計と仕様に書く。(直した所: 設計と仕様の git diff に --relative を付け、git show を見張るフォルダで ./<相対パス> の形で走らせると書いた。)
