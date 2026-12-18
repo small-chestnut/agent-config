@@ -28,24 +28,23 @@ class チケットの読み方(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def read(self, task, se_cwd=None, folder="repo"):
-        return team_list.ticket_reader(str(self.root / folder))(
-            task, str(self.root / se_cwd) if se_cwd else None)
+    def read(self, task, base="repo"):
+        return team_list.read_ticket(task, str(self.root / base))
 
     def test_SEのcwdのチケットから_ステータスと利用者待ちを読む_リンクは除く(self):
         self.write("worktree", "0200-x.md", ticket(waiting="- 利用者待ち: 画面の確かめ [PL](#local_abc)"))
         self.write("repo", "0200-x.md", ticket(status="別のチケット"))
-        self.assertEqual(self.read("0200-x", se_cwd="worktree"), ("実装中", "画面の確かめ"))
+        self.assertEqual(self.read("0200-x", base="worktree"), ("実装中", "画面の確かめ"))
 
     def test_利用者待ちがなしなら空(self):
         self.write("worktree", "0200-x.md", ticket())
-        self.assertEqual(self.read("0200-x", se_cwd="worktree"), ("実装中", ""))
+        self.assertEqual(self.read("0200-x", base="worktree"), ("実装中", ""))
 
     def test_リンクだけの利用者待ちは空にならず_リンクを除いた文が残る(self):
         self.write("worktree", "0200-x.md", ticket(waiting="- 利用者待ち: [PL](#local_a) 返事"))
-        self.assertEqual(self.read("0200-x", se_cwd="worktree")[1], "返事")
+        self.assertEqual(self.read("0200-x", base="worktree")[1], "返事")
 
-    def test_SEが無ければ_引数のフォルダの下のチケットを読む(self):
+    def test_SEが無ければ_リポジトリのパスの下のチケットを読む(self):
         self.write("repo", "0200-x.md", ticket(status="実装レビュー中"))
         self.assertEqual(self.read("0200-x"), ("実装レビュー中", ""))
 

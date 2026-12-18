@@ -1,86 +1,48 @@
-// VS Code の左に、チームの一覧(PL・タスクごとの SE・畳んだ PG と QA)を出す拡張機能。
-// 仕様は docs/specs/team_list.py.md。(ADR 0200-1)
-// 一覧の元は、同じフォルダの team_list.py の出力(JSON)。
+// VS Code の左に、チームの一覧を出す拡張機能。
+// 並びの分かれ道は、同じフォルダの team_list.py が出すツリー(JSON)に全部ある。ここは、そのツリーを描くだけ。
+// 仕様は docs/specs/team_list.py.md。(ADR 0200-1・0200-2)
 const vscode = require("vscode");
 const path = require("path");
 const { execFile } = require("child_process");
 
 const REFRESH_MS = 5000;
 const OPEN_URI = "vscode://anthropic.claude-code/open?session=";
-const BACKGROUND_TIP = "バックグラウンドで動いています。PL が止めるまで、会話の画面からは送れません";
-const STATE_LABEL = { idle: "待機中", busy: "動作中" };
+const EXPAND = {
+  none: vscode.TreeItemCollapsibleState.None,
+  collapsed: vscode.TreeItemCollapsibleState.Collapsed,
+  expanded: vscode.TreeItemCollapsibleState.Expanded,
+};
 
-function runPython(python, script, folder) {
+function runPython(python, args) {
   return new Promise((resolve, reject) => {
-    execFile(python, [script, folder], { encoding: "utf8", timeout: 20000, windowsHide: true },
+    execFile(python, args, { encoding: "utf8", timeout: 20000, windowsHide: true },
       (error, stdout) => (error ? reject(error) : resolve(stdout)));
   });
 }
 
 // python を動かして、team_list.py の出力を読む。python が無ければ python3。
-async function loadTeams(script, folder) {
+async function loadTree(script, folder) {
+  const args = folder ? [script, folder] : [script];
   let stdout;
   try {
-    stdout = await runPython("python", script, folder);
+    stdout = await runPython("python", args);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    stdout = await runPython("python3", script, folder);
+    stdout = await runPython("python3", args);
   }
   return JSON.parse(stdout);
 }
 
-function textItem(label) {
-  return new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
-}
-
-function rowItem(row, id, description, tooltipLines) {
-  const item = new vscode.TreeItem(row.name || row.sessionId.slice(0, 8), vscode.TreeItemCollapsibleState.None);
-  item.id = id;
-  item.description = description;
-  const lines = [...tooltipLines];
-  if (row.kind === "background") lines.push(BACKGROUND_TIP);
-  item.tooltip = lines.join("\n") || row.name;
-  item.iconPath = new vscode.ThemeIcon(row.kind === "background" ? "debug-disconnect" : "comment-discussion");
-  item.command = { command: "agentConfigTeamList.open", title: "会話のタブを開く", arguments: [row.sessionId] };
+function toItem(node) {
+  const item = new vscode.TreeItem(node.label, EXPAND[node.expand]);
+  item.id = node.id;
+  item.description = node.description;
+  item.tooltip = node.tooltip;
+  item.children = node.children.map(toItem);
+  if (node.sessionId) {
+    item.command = { command: "agentConfigTeamList.open", title: "会話のタブを開く", arguments: [node.sessionId] };
+  }
   return item;
-}
-
-function groupItem(id, label, children, state) {
-  const item = new vscode.TreeItem(label, state);
-  item.id = id;
-  item.children = children;
-  return item;
-}
-
-function seDescription(team) {
-  return team.waiting ? "利用者待ち" : team.status;
-}
-
-function teamNodes(team) {
-  const children = [];
-  if (team.se) {
-    const tooltip = team.waiting ? [`利用者待ち: ${team.waiting}`] : [];
-    children.push(rowItem(team.se, `se:${team.se.sessionId}`, seDescription(team), tooltip));
-  }
-  if (team.members.length > 0) {
-    const members = team.members.map((m) => rowItem(m, `member:${m.sessionId}`, "", []));
-    children.push(groupItem(`members:${team.task}`, `PG・QA(${members.length})`, members,
-      vscode.TreeItemCollapsibleState.Collapsed));
-  }
-  return groupItem(`task:${team.task}`, team.task, children, vscode.TreeItemCollapsibleState.Expanded);
-}
-
-// team_list.py の出力から、一番上の並びを作る。
-function buildRoots(data) {
-  if (data.error) return [textItem(data.error)];
-  const roots = data.pl.map((r) => rowItem(r, `pl:${r.sessionId}`, STATE_LABEL[r.state] || r.state, []));
-  roots.push(...data.teams.map(teamNodes));
-  if (data.others.length > 0) {
-    const others = data.others.map((r) => rowItem(r, `other:${r.sessionId}`, "", []));
-    roots.push(groupItem("others", `ほかの会話(${others.length})`, others,
-      vscode.TreeItemCollapsibleState.Collapsed));
-  }
-  return roots;
 }
 
 class TeamTree {
@@ -96,7 +58,7 @@ class TeamTree {
   }
 
   getChildren(element) {
-    return element ? element.children || [] : this.roots;
+    return element ? element.children : this.roots;
   }
 
   async refresh(script) {
@@ -104,13 +66,10 @@ class TeamTree {
     this.running = true;
     try {
       const folder = (vscode.workspace.workspaceFolders || [])[0];
-      if (!folder) {
-        this.roots = [textItem("フォルダを開くと、チームが並びます")];
-      } else {
-        this.roots = buildRoots(await loadTeams(script, folder.uri.fsPath));
-      }
+      const data = await loadTree(script, folder ? folder.uri.fsPath : "");
+      this.roots = data.error ? [new vscode.TreeItem(data.error)] : data.nodes.map(toItem);
     } catch (error) {
-      this.roots = [textItem(`チームの一覧を読めません: ${error.message}`.split("\n")[0])];
+      this.roots = [new vscode.TreeItem(`チームの一覧を読めません: ${error.message}`.split("\n")[0])];
     } finally {
       this.running = false;
     }
