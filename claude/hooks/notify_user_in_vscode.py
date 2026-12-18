@@ -23,7 +23,7 @@ VSCODE_ENTRYPOINT = "claude-vscode"
 VSCODE_EXE = "code.exe"
 FALLBACK_HEADING = "Claude Code"
 OPEN_URL = "vscode://anthropic.claude-code/open?session="
-APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+APP_ID = "Microsoft.VisualStudioCode"
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 PERMISSION_TEXT = "ツールの使用の許可を待っています"

@@ -120,6 +120,7 @@ $app = 'Microsoft.VisualStudioCode'
 
 - `claude/hooks/notify_user_in_vscode.py` を作り、`claude/hooks/hooks.json` に `Notification`(`permission_prompt`)・`PreToolUse`(`AskUserQuestion`)・`Stop` の3つを足し、`README.md` の機能の一覧に1行足した。
 - テスト一覧の11個は `tests/test_notify_user_in_vscode.py`(small)にある。通知を出すかと本文は `toast_text(event, entrypoint, foreground_is_vscode)`、通知の XML は `toast_xml`・PowerShell は `toast_script` で、どれも OS に触らない。
+- 2回目の問いを受けて、通知の AppUserModelID を `Microsoft.VisualStudioCode` に直した(通知の送り元が「Visual Studio Code」になる)。直した後も、small・medium の全部と lint は通った。
 - 実行したもの: `python -m unittest discover -s tests -p "*test_*.py"`(224 件すべて成功)・`python scripts/lint.py`(ruff・重複の検査とも指摘なし)。
 - 動かして確かめたもの(テストにしない): `toast_script` の出力を PowerShell の構文の解析に通して、エラー 0 件。`CLAUDE_CODE_ENTRYPOINT=claude-desktop` で `main` を別のプロセスで動かして、標準出力・標準エラーが空で終了コード 0。`foreground_is_vscode()` はこの会話の画面が前面のとき False を返した。
 - まだ確かめていないもの(サブタスク3で利用者に見てもらう): 前面が VS Code のときに `foreground_is_vscode()` が True になること、実際に Windows の通知が出て押すと会話のタブが開くこと。
