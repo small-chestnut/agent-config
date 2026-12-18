@@ -28,7 +28,7 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 - 要件: どのアプリにしても、task-team の PL・SE・PG・QA のチームの仕組み(役割ごとのセッション・セッションどうしの連絡・チームのまとまりの表示)を使い続けられる。
 - 決定者: 利用者
-- なぜ: せっかく作り込んだ仕組みだから。デスクトップアプリで R1〜R3 ができるなら留まり、できないなら移る。
+- なぜ: せっかく作り込んだ仕組みだから。デスクトップアプリで R1・R2 と、0198-multi-vendor-models の R3 ができるなら留まり、できないなら移る。
 - 受け入れ条件 R4-1: 選んだアプリで、PL が SE・PG・QA のセッションを開始し、セッションどうしでメッセージを送り合って、1つのタスクを終えられる。
 
 ### R5 VS Code を土台にし、足りない所は既にある拡張機能で済ませる
@@ -47,8 +47,9 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ### 引き継いだ決定と問い
 
+- 受け入れ条件(全体): VS Code の中で、PL が SE・PG・QA のセッションを始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
+
 - 要件(話す画面): 利用者が AI に話しかけるのは、VS Code のターミナルでなく、`0197-vscode-task-team/vscode-env.svg` の右の会話の画面(Claude Code の拡張機能の会話の画面など)。0196-multi-model の手の試しでターミナル(`claude attach`)を使ったのは土台を確かめるためで、この形には使わない。決定者: 利用者。なぜ: 利用者がターミナルで話すつもりは無いから。
-- 要件: このタスクの R1・R2・R4・R5・R6 を引き継ぐ(なぜも同じ)。受け入れ条件: VS Code の中で、PL が `claude --bg` で SE・PG・QA を始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
 - 置き換える所: `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
 - ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるかを、このタスクで決める。
 - 要件(両方で使える): 規則を書き換えた後も、デスクトップアプリと VS Code の両方で task-team を使える。ただし、そのために規則が読み込むコンテキストを肥大化させすぎない。増える量が多すぎなければ、常に両方を書いておいてよい。決定者: 利用者。なぜ: 両方使えたほうが良いが、コンテキストが肥大化しすぎるのは怖いから。
