@@ -1,6 +1,6 @@
 # 0200-vscode-session-list 左のセッションの一覧に、話す相手だけを並べる
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -9,7 +9,7 @@ PC: Reo-Desktop
 - [x] 1. VS Code の Sessions の一覧に、worktree のセッションとアーカイブの印を付けたセッションがどう出るかを試す(完了条件: 試した結果が設計の節にある)
 - [x] 2. 自作のチームの一覧の設計を書く(依存: 1)(完了条件: 設計の節が書かれ、PL に設計レビューを頼んだ)
 - [x] 3. チームの一覧の拡張機能を作る(依存: 2)(完了条件: 設計のテストが通る)
-- [ ] 4. チームの一覧を、PL の下に SE、SE の下に PG・QA を畳む形に作り直す(依存: 3)(完了条件: 設計のテストが通る)
+- [x] 4. チームの一覧を、PL の下に SE、SE の下に PG・QA を畳む形に作り直す(依存: 3)(完了条件: 設計のテストが通る)
 - [ ] 5. 2つのチームを回して、一番上に PL が出て、PL の下に各 SE、SE の下に PG・QA が畳まれるのを確かめる(依存: 4)(完了条件: 利用者と確かめた結果が「実装」の節にある)
 
 ## ゴール
@@ -127,36 +127,37 @@ R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で�
 
 ## 実装
 
-コミット 5c0b622。手順2(PG の分)を終えた。手順1(vscode.md・README)は SE の分で、ここでは触っていない。
+手順2(PG の分)を、並びの変更で作り直した。コミット f1a2383(前の実装は 5c0b622)。vscode.md・README・`team_list.py.md` の仕様は SE の分で、触っていない。
 
-作ったもの(`claude/vscode-team-list/`): `team_list.py`・`install_team_list.py`・`extension.js`・`package.json`・`resources/team.svg`。仕様は `docs/specs/team_list.py.md`(`extension.js` の分も)・`docs/specs/install_team_list.py.md`。
+作り直したもの(`claude/vscode-team-list/`):
 
-テストは、設計のテスト一覧のとおり。
+- `team_list.py`: 並びの分かれ道を全部ここに置き、描くツリー `{"nodes": [...]}` を出す。引数のフォルダで行を捨てず、引数は無くてもよい。
+- `extension.js`: 出力の `nodes` を `TreeItem` にして描くだけ。並びの分かれ道は持たない。
+- `install_team_list.py`・`package.json`・`resources/team.svg` は変えていない。
 
-- `tests/test_team_list.py`(small、15件): 名前で分ける・フォルダの外を捨てる・同じ `sessionId`・`claude` の失敗。
-- `tests/medium_test_team_list.py`(medium、8件): チケットから、ステータスと利用者待ちを読む。
-- `tests/test_install_team_list.py`(small、3件)・`tests/medium_test_install_team_list.py`(medium、6件): 同じ版なら入れない・`.vsix` の中身・版。
+テスト(設計のテスト一覧のとおり。フォルダの外の行を捨てるテストは消した):
+
+- `tests/test_team_list.py`(small、26件)・`tests/medium_test_team_list.py`(medium、8件)・`tests/test_install_team_list.py`(small、3件)・`tests/medium_test_install_team_list.py`(medium、6件)。
 
 実行した結果(この PC、2026-12-18):
 
-- `python -m unittest discover -s tests -p "*test_*.py"`: 202件が通った(Nit で重なる2件を消した後)。
+- `python -m unittest discover -s tests -p "*test_*.py"`: 213件が通った。
 - `python scripts/lint.py`: ruff も jscpd も指摘なし。
 
 テストを置かない所は、動かして確かめた。
 
-- `team_list.py` を、この PC の `claude agents --json` で動かした。`agent-config` のフォルダで、PL 1行・この SE・PG・QA のチーム1つ・ほかの会話1行が出て、LogiFee の行は出なかった。
-- `extension.js` を、偽の `vscode` モジュール(一時フォルダ)で動かした。PL の行・タスクの見出しの下の SE の行と畳んだ「PG・QA(2)」・畳んだ「ほかの会話(1)」が並び、行を押す操作で `vscode://anthropic.claude-code/open?session=<id>` を開いた。
-- 作った `.vsix` を、利用者の VS Code を変えない別の拡張機能のフォルダ(`code --extensions-dir <一時フォルダ> --install-extension`)に入れた。`agent-config.team-list@1.0.<n>` が入った。
+- `team_list.py` を、この PC の `claude agents --json` で動かした。agent-config のフォルダを引数にすると、agent-config の PL が先で開いた状態、その下に SE(その下に PG・QA)と「ほかの会話(1)」が並び、続いて LogiFee の PL(畳んだ状態、下に「ほかの会話(3)」)が並んだ。
+- `extension.js` を、偽の `vscode` モジュール(一時フォルダ)で動かし、同じ並びをそのまま描くことと、行を押す操作で `vscode://anthropic.claude-code/open?session=<id>` を開くことを確かめた。
 
-まだ確かめていない所は、設計の手順3(利用者と VS Code で確かめる)。本物の VS Code で、左に「チーム」が出ること・畳みと開閉・行を押して会話のタブが開くこと(worktree の中の SE を含む)・5秒ごとの更新は、まだ見ていない。
+まだ確かめていない所は、設計の手順3(利用者と VS Code で確かめる)。本物の VS Code で、左に「チーム」が出ること・開閉・行を押して会話のタブが開くこと(worktree の中の SE と、ほかのリポジトリの PL を含む)・5秒ごとの更新は、まだ見ていない。
 
-設計に書かれていなくて、決めた所:
+設計に書かれていなくて、決めた所(前の実装から変えていないものは除く):
 
-- 同じタスクに SE の行が2つあれば、最初の1つを SE の行にし、残りを畳んだ側に入れる。
-- `sessionId` と `cwd` の無い行は捨てる。名前の無い行は `others` に入れる。
-- PL の行の説明に、状態(`idle` は「待機中」、`busy` は「動作中」)を出す(モックアップ `team-list.svg` に合わせた)。
-- `team_list.py` が `claude` を 30 秒待っても終わらなければ、`error` を出す。
-- `code` が無いときの1行は標準エラーに出す。
+- リポジトリのパスは、`cwd` の区切りが `\` を含めば `\` で、含まなければ `/` でつなぐ。同じリポジトリかは、区切りに関わらず要素で比べる。
+- PL が2つ以上のリポジトリでは、見出しの下の PL の行すべてに、「 · 利用者待ち <数>」を足す。
+- 「ほかの会話」の一番下のものは、リポジトリの名前の順に、行を並べる。
+- `extension.js` から、行ごとの絵と、「フォルダを開くと、チームが並びます」の行を外した(`nodes` に無く、仕様にも無いため)。フォルダを開いていなければ、引数なしで `team_list.py` を動かし、そのまま描く。
+- 前の実装から続けて決めている所: 同じタスクに SE が2つあれば最初が SE・ほかは畳む側、`sessionId` か `cwd` の無い行は捨てる、30秒で `error`、`code` が無いときの1行は標準エラー。
 
 ## レビュー
 
