@@ -1,6 +1,6 @@
 # 0196-multi-model VS Code で task-team を動かし、書き換えを追う
 
-ステータス: 設計レビュー済み
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -65,6 +65,7 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 - 要件: このタスクの R1・R2・R4・R5・R6 を引き継ぐ(なぜも同じ)。受け入れ条件: VS Code の中で、PL が `claude --bg` で SE・PG・QA を始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
 - 置き換える所: `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
+- ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるかを、このタスクで決める。
 - 決まっていない問い: デスクトップアプリで動く今の形も残すか。利用者が話す画面を、VS Code のターミナル(`claude attach`)にするか、Claude Code の拡張機能の会話の画面にできるか。PG の worktree を File Change Follower が見るフォルダにどう入れるか。
 
 #### Claude とほかの会社のモデルを使い分ける
@@ -73,7 +74,7 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 なぜ分けたか: 利用者が、マルチモデルはほかの要件より優先度が少し下だと言ったから。先に、VS Code の中で Claude のチームが動き、書き換えを追えることを確かめる。
 
-#### R3 Claude と、ほかの会社のモデルを使い分けられる
+##### R3 Claude と、ほかの会社のモデルを使い分けられる
 
 - 要件: task-team のマルチセッションの進め方を活かしたまま、その場に応じて、会社の違うモデルに替えたり使い分けたりできる。Claude は必ず使え、ほかの会社(GPT・Gemini など)はどれでもよい。Claude の中の Sonnet・Opus・Fable の使い分けは、この要件に入らない。
 - 決定者: 利用者
@@ -101,6 +102,7 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 1. 試し(SE が利用者と行い、済んだ): scratchpad に `src/button.css`・`src/price.js` と `.vscode/settings.json`(`fileChangeFollower.enabled: true`)を置いて `code` で開き、`claude --bg --name "試し PG"` で試しの PG を始めて6回ずつ書き換えさせ、利用者が `claude attach <id>` で話しかけた。結果: 利用者が「追えた」と言った(R1-1・R2-1・R6-1。ログに「Claude Ultra」と出た)。`SendMessage` は行きも帰りも届いた(R4-1 の連絡の所)。
 2. 確かめ方: ADR 0196-1 の前提4〜6が、手順1の結果と合っているかを読む。
+3. このタスクで満たすのは、R1-1・R2-1・R6-1 と、R4 のうちセッションを始めて `SendMessage` で行き帰り連絡する所まで。R4-1(1つのタスクを終える・チームのまとまりの表示)と R5-1(`vscode-env.svg` の形・作って足す部分の理由)は、分けたタスク「task-team の規則を VS Code 用に書き換える」で満たす。
 
 ### テスト一覧
 
@@ -116,7 +118,7 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 ## レビュー
 
-- [ ] 要件 R4(受け入れ条件 R4-1「1つのタスクを終えられる」と「チームのまとまりの表示」)と R5(`vscode-env.svg` の形: 左に役割のセッションの一覧・右に PL との会話)を果たす設計の行が無い。手順1で確かめたのは `SendMessage` の行き帰りだけで、ADR 0196-1 の理由3は満たすと書いている。このタスクで確かめるか、分けたタスクの要件へ移すかを、設計か要件に書く。
-- [ ] ADR 0196-1 の「決めたこと」が「利用者は VS Code のターミナルで話す」「task-team を CLI のセッションで動かす」と決めているが、分けたタスクの「決まっていない問い」は、話す画面を拡張機能の会話の画面にできるか、デスクトップアプリの今の形も残すかを開いたままにしていて、食い違う。入れた拡張機能 `anthropic.claude-code` の会話の画面は「捨てた案」にも無い。
-- [ ] ADR 0196-1 が採用になると、採用の ADR 0103-1(worktree は `start_session` の `use_worktree` でアプリに作らせ、`git worktree add` をフックで止める)・0071-2(`start_session` の effort)と食い違うが、それらを 0196-1 で置き換えるのか、分けたタスクで置き換えるのかが書かれていない。
-- [ ] Nit: 「#### R3」が分けたタスクの見出しと同じ深さにあり、3つ目の分けたタスクに読める。
+- [x] 要件 R4(受け入れ条件 R4-1「1つのタスクを終えられる」と「チームのまとまりの表示」)と R5(`vscode-env.svg` の形: 左に役割のセッションの一覧・右に PL との会話)を果たす設計の行が無い。手順1で確かめたのは `SendMessage` の行き帰りだけで、ADR 0196-1 の理由3は満たすと書いている。このタスクで確かめるか、分けたタスクの要件へ移すかを、設計か要件に書く。
+- [x] ADR 0196-1 の「決めたこと」が「利用者は VS Code のターミナルで話す」「task-team を CLI のセッションで動かす」と決めているが、分けたタスクの「決まっていない問い」は、話す画面を拡張機能の会話の画面にできるか、デスクトップアプリの今の形も残すかを開いたままにしていて、食い違う。入れた拡張機能 `anthropic.claude-code` の会話の画面は「捨てた案」にも無い。
+- [x] ADR 0196-1 が採用になると、採用の ADR 0103-1(worktree は `start_session` の `use_worktree` でアプリに作らせ、`git worktree add` をフックで止める)・0071-2(`start_session` の effort)と食い違うが、それらを 0196-1 で置き換えるのか、分けたタスクで置き換えるのかが書かれていない。
+- [x] Nit: 「#### R3」が分けたタスクの見出しと同じ深さにあり、3つ目の分けたタスクに読める。
