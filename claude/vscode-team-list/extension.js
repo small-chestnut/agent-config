@@ -17,6 +17,7 @@ const CHANGED_REFRESH_MS = 1000;
 const BASE_SCHEME = "agent-config-base";
 const PENDING_KEY = "pendingOpen"; // 別のリポジトリの会話を開くために、ウィンドウのフォルダを入れ替えている間の覚え書き(ADR 0201-6)
 const PENDING_TTL_MS = 60000;
+const SHOW_TEAM_VIEW = "workbench.view.extension.agentConfigTeam"; // 左に「チーム」を出す
 const NO_CHAT_MESSAGE = "会話のタブを開くと、そのセッションが変えたファイルが並びます";
 const MAX_REMEMBERED_FILES = 200;
 const EXPAND = {
@@ -546,7 +547,8 @@ async function switchWindow(context, item) {
   }
 }
 
-// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、その会話を開く。
+// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、左に「チーム」を出してから、その会話を開く
+// (読み直すと VS Code が左をエクスプローラに戻すため)。
 // 並びが違うウィンドウは触らない(全部のウィンドウで共有されるため)。60秒を過ぎたものは、開かずに消す
 async function resumePending(context) {
   const pending = context.globalState.get(PENDING_KEY);
@@ -558,6 +560,7 @@ async function resumePending(context) {
   }
   if (!sameFolders(windowFolders(), pending.folders)) return;
   await context.globalState.update(PENDING_KEY, undefined);
+  await vscode.commands.executeCommand(SHOW_TEAM_VIEW);
   await vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + pending.sessionId));
 }
 
