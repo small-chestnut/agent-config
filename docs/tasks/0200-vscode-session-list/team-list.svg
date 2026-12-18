@@ -3,7 +3,7 @@
 <rect x="12" y="12" width="330" height="276" rx="6" fill="#fff" stroke="#ccc"/>
 <text x="24" y="34" fill="#666" font-size="12">チーム(自作の一覧)</text>
 <line x1="12" y1="44" x2="342" y2="44" stroke="#ddd"/>
-<text x="24" y="66" font-weight="bold">▾ agent-config PL｜0200</text><text x="250" y="66" fill="#666" font-size="12">待機中</text>
+<text x="24" y="66" font-weight="bold">▾ agent-config PL</text><text x="200" y="66" fill="#666" font-size="12">待機中 · 利用者待ち 1</text>
 <text x="44" y="90">▾ 0200-vscode-session-list SE</text><rect x="256" y="78" width="74" height="18" rx="4" fill="#fbecc8"/><text x="262" y="91" fill="#7a5200" font-size="11">利用者待ち</text>
 <text x="66" y="112">0200-vscode-session-list PG</text>
 <text x="66" y="134">0200-vscode-session-list QA</text>
