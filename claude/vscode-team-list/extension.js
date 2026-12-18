@@ -17,6 +17,7 @@ const CHANGED_REFRESH_MS = 1000;
 const BASE_SCHEME = "agent-config-base";
 const PENDING_KEY = "pendingOpen"; // 別のリポジトリの会話を開くために、ウィンドウのフォルダを入れ替えている間の覚え書き(ADR 0201-6)
 const PENDING_TTL_MS = 60000;
+const CHAT_TAB_WAIT_MS = 15000; // 開いた会話のタブが出るのを待つ長さ
 const SHOW_TEAM_VIEW = "workbench.view.extension.agentConfigTeam"; // 左に「チーム」を出す
 const FOCUS_GROUP_COMMANDS = [
   "workbench.action.focusFirstEditorGroup", "workbench.action.focusSecondEditorGroup",
@@ -596,9 +597,46 @@ async function restoreScreen(screen) {
         : vscode.window.showTextDocument(vscode.Uri.parse(item.uri), options)));
     }
   }
-  // 会話は、前に会話のタブがあったグループに開く
-  const focus = FOCUS_GROUP_COMMANDS[(screen.chatColumn || 0) - 1];
-  if (focus) await attempt(() => vscode.commands.executeCommand(focus));
+}
+
+function findChatTab(name) {
+  for (const group of vscode.window.tabGroups.all) {
+    const tab = group.tabs.find((t) => isChatTab(t) && t.label.replace(/\s+$/, "") === name);
+    if (tab) return tab;
+  }
+  return null;
+}
+
+// 名前の会話のタブが出るのを、timeoutMs まで待つ。出なければ null
+function waitForChatTab(name, timeoutMs) {
+  const existing = findChatTab(name);
+  if (existing) return Promise.resolve(existing);
+  return new Promise((resolve) => {
+    const finish = (tab) => {
+      clearTimeout(timer);
+      subscription.dispose();
+      resolve(tab);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const subscription = vscode.window.tabGroups.onDidChangeTabs(() => {
+      const tab = findChatTab(name);
+      if (tab) finish(tab);
+    });
+  });
+}
+
+// 開いた会話のタブを、覚えたグループへ動かす(Claude Code の拡張機能は、会話の URI を開くグループを選べず、
+// 会話のタブのあるグループか、新しいグループに開くため)。前に出ていなければ、前に出してから動かす
+async function moveChatTab(tab, column) {
+  if (tab.group.viewColumn === column) return;
+  if (tab.group.activeTab !== tab) {
+    const index = tab.group.tabs.indexOf(tab);
+    const focus = FOCUS_GROUP_COMMANDS[tab.group.viewColumn - 1];
+    if (!focus || index < 0 || index > 8) return;
+    await vscode.commands.executeCommand(focus);
+    await vscode.commands.executeCommand(`workbench.action.openEditorAtIndex${index + 1}`);
+  }
+  await vscode.commands.executeCommand("moveActiveEditor", { to: "position", by: "group", value: column });
 }
 
 // 別のリポジトリの会話の行を押した。開く会話と並べ替えた後のフォルダの並びと、画面の形を覚え、ウィンドウのフォルダを入れ替える。
@@ -609,7 +647,9 @@ async function switchWindow(context, item) {
   const index = current.findIndex((f) => normalizePath(f) === normalizePath(item.repo));
   const head = index < 0 ? [] : current.slice(0, index);
   const screen = await captureScreen();
-  await context.globalState.update(PENDING_KEY, { sessionId: item.sessionId, repo: item.repo, folders, screen, at: Date.now() });
+  await context.globalState.update(PENDING_KEY, {
+    sessionId: item.sessionId, tabName: tabTitle(item.label), repo: item.repo, folders, screen, at: Date.now(),
+  });
   const ok = vscode.workspace.updateWorkspaceFolders(
     0, index < 0 ? 0 : index + 1, { uri: vscode.Uri.file(item.repo) }, ...head.map((f) => ({ uri: vscode.Uri.file(f) })));
   if (!ok) {
@@ -618,8 +658,8 @@ async function switchWindow(context, item) {
   }
 }
 
-// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、覚えた画面の形を戻してから、その会話を開く
-// (読み直すと VS Code が左をエクスプローラに戻し、エディタのグループも無くなるため)。
+// 拡張機能が始まったとき、覚え書きがあり、自分のウィンドウのフォルダの並びがそれと同じなら、覚えた画面の形を戻してから、その会話を開き、
+// 覚えたグループへ動かす(読み直すと VS Code が左をエクスプローラに戻し、エディタのグループも無くなるため)。
 // 並びが違うウィンドウは触らない(全部のウィンドウで共有されるため)。60秒を過ぎたものは、開かずに消す
 async function resumePending(context) {
   const pending = context.globalState.get(PENDING_KEY);
@@ -633,6 +673,11 @@ async function resumePending(context) {
   await context.globalState.update(PENDING_KEY, undefined);
   await restoreScreen(pending.screen);
   await vscode.env.openExternal(vscode.Uri.parse(OPEN_URI + pending.sessionId));
+  const column = pending.screen && pending.screen.chatColumn;
+  if (column && typeof pending.tabName === "string") {
+    const tab = await waitForChatTab(pending.tabName, CHAT_TAB_WAIT_MS);
+    if (tab) await moveChatTab(tab, column);
+  }
 }
 
 function activate(context) {
