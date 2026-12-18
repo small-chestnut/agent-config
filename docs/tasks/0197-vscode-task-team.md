@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -9,7 +9,7 @@ PC: Reo-Desktop
 - [x] 1. やり方を決める(完了条件: 利用者が、要件を読んで設計に進めると言う)
 - [x] 2. VS Code で、PL が始めたセッションに会話の画面で話せるかを試す(完了条件: 試した結果が設計の節にある)
 - [ ] 3. VS Code の PL の手順と、関わる規則の文を書く(依存: 2)(完了条件: 手順1のファイルがコミットされている)
-- [ ] 4. フックの止めたときの文を直す(依存: 2)(完了条件: 手順2のテストが通る)
+- [x] 4. フックの止めたときの文を直す(依存: 2)(完了条件: 手順2のテストが通る)
 - [ ] 5. VS Code とデスクトップアプリで、チームが自動で動くのを確かめる(依存: 3・4)(完了条件: 手順3の4つを利用者と確かめた)
 
 ## ゴール
@@ -189,6 +189,13 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 ### サブタスクの前提
 
 ## 実装
+
+手順2(PG)。
+
+- `claude/hooks/block_new_branch_worktree.py` の `MESSAGE` に、設計の一字一句のとおり「start_session が無い VS Code の中では、claude --bg -w <名前> で作らせてください。」の文を足した。
+- `docs/specs/block_new_branch_worktree.py.md` の止めたときに返す文の所を、新しい `MESSAGE` に合わせた(ADR 0197-1 の番号付き)。
+- `tests/test_block_new_branch_worktree.py` の止めたときの文のテストを、VS Code の文も確かめる形に直した。先に直して、文を足す前は失敗し、足した後は通ることを確かめた。
+- 実行: `python -m unittest discover -s tests`(small・102 件・通った)、`python scripts/lint.py`(終了コード 0)。medium・large は、この変更で変わる所が無く、実行していない。
 
 ## レビュー
 
