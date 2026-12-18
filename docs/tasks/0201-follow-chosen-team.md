@@ -7,7 +7,7 @@ PC: Reo-Desktop
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0201-1 がコミットされている)
-- [/] 2. チームの一覧の行から、追うチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
+- [/] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
 - [ ] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある)
 
 ## ゴール
@@ -20,14 +20,14 @@ PC: Reo-Desktop
 
 0197-vscode-task-team から分けたタスク。要件の番号は 0197 のもの。`0197-vscode-task-team/` の SVG は、`git show 82f1f1b:docs/tasks/0197-vscode-task-team/<ファイル名>` で読める。
 
-### R14 追うチームを選んで、そのチームの書き換えを追う
+### R14 エディタに表示するチームを選ぶ
 
 - 要件: 複数のチームが同時に動くとき、利用者は、チームの一覧で、書き換えをエディタに表示するチームを選び、そのチームの書き換えだけをエディタで見られる。表示中のチームは、行の頭の目のマークで分かる。役割では選ばない(`0201-follow-chosen-team/team-list-eye.svg`)。
 - 決定者: 利用者
-- なぜ: R5 の形で、追う相手を替えられることを決めており、R13 で複数のチームが同時に動くから。表示中のチームの印は、文字でなく目のマークだけでよいと利用者が言った。役割で選ばないのは、同じチームの SE・PG・QA が同じフォルダを書き換えて分けられないためで、利用者がこの案に同意した(2026-12-18)。
+- なぜ: R5 の形で、エディタに表示する相手を替えられることを決めており、R13 で複数のチームが同時に動くから。表示中のチームの印は、文字でなく目のマークだけでよいと利用者が言った。役割で選ばないのは、同じチームの SE・PG・QA が同じフォルダを書き換えて分けられないためで、利用者がこの案に同意した(2026-12-18)。
 - 受け入れ条件 R14-1: 2つのチームが同時に書き換えているとき、選んだチームの書き換えだけに、エディタが飛ぶ。
 - 受け入れ条件 R14-2: 表示中のチームの行の頭に、目のマークがいつも出る。
-- 今分かっていること: File Change Follower 0.3.2 には、追うファイルを絞る設定 `fileChangeFollower.includePatterns`・`excludePatterns`・`respectGitignore` がある。
+- 今分かっていること: File Change Follower 0.3.2 には、エディタに開くファイルを絞る設定 `fileChangeFollower.includePatterns`・`excludePatterns`・`respectGitignore` がある。
 
 ### 分けたタスク
 
@@ -39,17 +39,17 @@ PC: Reo-Desktop
 
 File Change Follower 0.3.2 の配布物(`~/.vscode/extensions/damianedwards.file-change-follower-0.3.2/out/`)を、この PC で 2026-12-18 に読んだ。
 
-1. 追うかは、`vscode.workspace.asRelativePath(<ファイル>, false)` の相対パスを、`excludePatterns`(合えば追わない)・ルートの `.gitignore`(`respectGitignore` が true のとき)・`includePatterns`(どれかに合えば追う)の順に minimatch(`dot: true`)で照らして決める(`changeFollower.js` の `shouldFollowFile`)。書き換えたセッションは見ない。
+1. エディタに開くかは、`vscode.workspace.asRelativePath(<ファイル>, false)` の相対パスを、`excludePatterns`(合えば開かない)・ルートの `.gitignore`(`respectGitignore` が true のとき)・`includePatterns`(どれかに合えば追う)の順に minimatch(`dot: true`)で照らして決める(`changeFollower.js` の `shouldFollowFile`)。書き換えたセッションは見ない。
 2. 設定 `fileChangeFollower` が変わると、すぐ読み直す(`extension.js` の `onDidChangeConfiguration`)。
-3. 追うのを始めるコマンドは `fileChangeFollower.enable`。
+3. 有効にするコマンドは `fileChangeFollower.enable`。
 
 ### ADR
 
-- 0201-1 追うチームは、チームの worktree のパスを File Change Follower の追うファイルの絞り込みに入れて選ぶ(提案)。
+- 0201-1 エディタに表示するチームは、チームの作業フォルダ(worktree)のパスで、File Change Follower が開くファイルを絞って選ぶ(提案)。
 
 ### 置くファイルと名前・データ
 
-R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能への、追うチームを選ぶボタンだけ。File Change Follower に、一覧の行から追うフォルダを選ぶ手段が無いため。
+R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能への、エディタに表示するチームを選ぶボタンだけ。File Change Follower に、一覧の行から追うフォルダを選ぶ手段が無いため。
 
 - `claude/vscode-team-list/team_list.py`(PG): ノードに `follow` を足す(R14・ADR 0201-1)。
   - チームのノード(SE の行と、SE の無いタスクの見出し)は、チームのフォルダ(SE の行があれば SE の `cwd`、無ければ最初の PG・QA の `cwd`)。ただし、そのフォルダの要素の並びに、続いた `.claude`・`worktrees` が無ければ(リポジトリのフォルダそのもので、ほかのチームの書き換えと分けられない)、null。
@@ -57,7 +57,7 @@ R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能
 - `claude/vscode-team-list/extension.js`・`package.json`(PG)(R14-1・ADR 0201-1):
   - `follow` のあるノードの `TreeItem.contextValue` を `team` にし、その行の右に目のボタン(`$(eye)`、`view/item/context` の `inline`)「このチームの書き換えを表示する」(`agentConfigTeamList.follow`)を出す。
   - 押すと、`vscode.workspace.asRelativePath(vscode.Uri.file(follow), false)` の `\` を `/` にした `<相対パス>` で、ワークスペースの設定(`ConfigurationTarget.Workspace`)の `fileChangeFollower.includePatterns` を `["<相対パス>/**"]` にし、`fileChangeFollower.enable` を実行して、一覧を読み直す。
-  - `<相対パス>` が絶対パスのまま(VS Code で開いたフォルダの外)なら、設定を変えずに「開いたフォルダの外のチームは追えません。そのリポジトリを VS Code で開いてください」を出す。`fileChangeFollower.enable` が無ければ、「File Change Follower が入っていません」を出す。
+  - `<相対パス>` が絶対パスのまま(VS Code で開いたフォルダの外)なら、設定を変えずに「開いたフォルダの外のチームは表示できません。そのリポジトリを VS Code で開いてください」を出す。`fileChangeFollower.enable` が無ければ、「File Change Follower が入っていません」を出す。
   - 一覧の見出しに、ボタン(`$(eye)`)「全部のチームの書き換えを表示する」(`agentConfigTeamList.followAll`)を出す。押すと、ワークスペースの設定の `fileChangeFollower.includePatterns` を消し(`undefined`)、一覧を読み直す。
   - 描くとき、ワークスペースの設定の `fileChangeFollower.includePatterns` が、そのノードの `["<相対パス>/**"]` と同じなら、行の頭に目のマーク(`TreeItem.iconPath` を `new vscode.ThemeIcon("eye")`)を出す(R14-2)。
   - ボタンは、VS Code で開いたフォルダの `.vscode/settings.json` を作るか書き換える。そのファイルを git で管理しているリポジトリでは、コミットしていない変更が残る(開いたフォルダからの相対パスの絞り込みは、ワークスペースの設定にしか置けないため。ADR 0201-1 の捨てた案3)。

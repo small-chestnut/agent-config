@@ -1,4 +1,4 @@
-# 0201-1 書き換えをエディタに表示するチームは、チームの worktree のパスを File Change Follower の追うファイルの絞り込みに入れて選ぶ
+# 0201-1 エディタに表示するチームは、チームの作業フォルダ(worktree)のパスで、File Change Follower が開くファイルを絞って選ぶ
 
 状態: 採用
 日付: 2026-12-18
@@ -7,7 +7,7 @@
 
 ## 前提
 
-1. File Change Follower 0.3.2 は、書き換わったファイルを、VS Code で開いたフォルダからの相対パスと、設定 `fileChangeFollower.includePatterns`・`excludePatterns` の glob だけで追うかを決め、設定が変わるとすぐ読み直す(配布物の `out/changeFollower.js` と `out/extension.js` を 2026-12-18 に読んだ)。誰が書き換えたかは見ない。
+1. File Change Follower 0.3.2 は、書き換わったファイルを、VS Code で開いたフォルダからの相対パスと、設定 `fileChangeFollower.includePatterns`・`excludePatterns` の glob だけでエディタに開くかを決め、設定が変わるとすぐ読み直す(配布物の `out/changeFollower.js` と `out/extension.js` を 2026-12-18 に読んだ)。誰が書き換えたかは見ない。
 2. task-team では、1つのタスクの SE・PG・QA が、同じ worktree(`.claude/worktrees/<名前>`)で書き換え、タスクごとに worktree が違う。
 
 ## 決めたこと
@@ -17,8 +17,8 @@ VS Code で書き換えをエディタに表示するチームを選ぶと、チ
 ## 捨てた案
 
 1. 役割(PG だけなど)を選んで表示する: 同じチームの役割は同じ worktree で書き換え、File Change Follower はパスでしか分けられない(前提1・2)。
-2. 書き換えを追う拡張機能を自作し、書き換えたセッションで分ける: 既にある File Change Follower で済む(0197 の R5「既にあるもので済まない所だけ作る」)。
-3. ユーザーの設定に書く: 相対パスの glob が、ほかのリポジトリを開いたウィンドウにも効き、そこでは何も追わなくなる。
+2. 書き換えをエディタに開く拡張機能を自作し、書き換えたセッションで分ける: 既にある File Change Follower で済む(0197 の R5「既にあるもので済まない所だけ作る」)。
+3. ユーザーの設定に書く: 相対パスの glob が、ほかのリポジトリを開いたウィンドウにも効き、そこでは何もエディタに開かなくなる。
 
 ## 理由
 

@@ -190,6 +190,31 @@ class 説明とツールチップとid(unittest.TestCase):
         self.assertTrue(find(first, "t")["id"].startswith("task:"))
 
 
+class 追うチームのフォルダ(unittest.TestCase):
+    def test_SEの行はSEのcwd_SEの無いタスクの見出しは最初のPG_QAのcwd_ほかのノードはnull(self):
+        wt_se, wt_pg, wt_qa = worktree(ALPHA, "se"), worktree(ALPHA, "pg"), worktree(ALPHA, "qa")
+        nodes = tree([raw("alpha PL", "pl"), raw("a SE", "a-se", cwd=wt_se), raw("a PG", "a-pg", cwd=wt_pg),
+                      raw("b QA", "b-qa", cwd=wt_qa), raw("b PG", "b-pg", cwd=wt_pg), raw("雑談", "chat")])
+        self.assertIsNone(nodes[0]["follow"])
+        se_row, heading, others = nodes[0]["children"]
+        self.assertEqual(se_row["follow"], wt_se)
+        self.assertEqual(heading["follow"], wt_qa)
+        self.assertEqual({n["label"]: n["follow"] for n in se_row["children"] + heading["children"] + others["children"]},
+                         {"a PG": None, "b QA": None, "b PG": None, "雑談": None})
+
+    def test_チームのフォルダがworktreeでなければnull_バックスラッシュでもスラッシュでも(self):
+        for repo in (ALPHA, ALPHA.replace("\\", "/")):
+            with self.subTest(repo=repo):
+                nodes = tree([raw("alpha PL", "pl", cwd=repo), raw("a SE", "a-se", cwd=repo),
+                              raw("b PG", "b-pg", cwd=repo)])
+                self.assertEqual([c["follow"] for c in nodes[0]["children"]], [None, None])
+
+    def test_worktreeのフォルダは_スラッシュ区切りのままでも返す(self):
+        cwd = worktree(ALPHA.replace("\\", "/"), "wt-9", "/")
+        nodes = tree([raw("alpha PL", "pl"), raw("a SE", "a-se", cwd=cwd)])
+        self.assertEqual(nodes[0]["children"][0]["follow"], cwd)
+
+
 class 同じsessionIdの行(unittest.TestCase):
     def test_interactiveの行を残す(self):
         for kinds in (("background", "interactive"), ("interactive", "background")):
