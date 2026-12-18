@@ -248,6 +248,7 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 - 点の色が、デスクトップアプリと違った。デスクトップアプリでは橙は PL の行だけなのに、VS Code では、利用者待ちのあるチームの SE・PG・QA の全部が橙になった(R14-7)。設計の「チームのチケットの利用者待ちがあれば橙」が誤り。
 - その後、0201 SE は開けた(デスクトップアプリの worktree のセッションでも開ける)。agent-config PL も開けた。開けないのは、LogiFee の全部のセッション(VS Code で開いたフォルダの外のリポジトリ)と、名前の無い agent-config-6d・01・d2。後者は、開けなかったときに Claude Code の拡張機能が代わりに作った空の会話で、一覧に並んでしまう。
 - 方法 B の実装の確かめ(2026-12-18): agent-config だけを開いたウィンドウで LogiFee PL の行を押すと、読み直しの後に会話が開いた。ただ、左がエクスプローラに戻り、「チーム」が隠れた(利用者が嫌だと言った)。設計に、読み直した後に「チーム」を出すことを足した。
+- 続けて agent-config PL の行を押すと、agent-config PL の会話に戻れた。そのとき、Claude Code の拡張機能が「The Claude Code tab "LogiFee PL｜R-1810 利用者待ち" is no longer open.」と「Reopen tab」を右下に出した(1つ目でないリポジトリの会話のタブが閉じたため。ADR 0201-6 で利用者が受け入れた違い)。左は、ここでもエクスプローラに戻った。
 - 方法 B の試し: 1つ目のフォルダを LogiFee・2つ目を agent-config にしたワークスペース(`.claude/worktrees/logifee-first.code-workspace`。信頼済みの agent-config の中に置くと、制限モードが出ない。一時フォルダに置くと制限モードになり、拡張機能が止まった)で開くと、LogiFee PL の会話が開き、agent-config PL は開かなくなった。開けるのは、1つ目のフォルダのリポジトリの会話だけ(調べたこと9のとおり)。続けて1つ目を agent-config に戻すと、agent-config PL は開け、前に開いた LogiFee PL のタブは使えなくなった。入れ替えれば行き来できるが、入れ替えるたびにウィンドウ(か拡張機能)が読み直され、1つ目でないリポジトリの会話のタブは使えない。利用者は、信頼の確認を出したくないと言った。
 - probe-0201 SE の会話のタブには「This session is still open somewhere else」と出た(バックグラウンドで動いているため)。
 
