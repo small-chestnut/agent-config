@@ -1,0 +1,34 @@
+{
+  "name": "team-list",
+  "displayName": "チーム",
+  "description": "task-team の PL と各タスクの SE を並べ、PG・QA を畳んだチームの一覧を、左に出す。",
+  "publisher": "agent-config",
+  "version": "0.0.0",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "agentConfigTeam", "title": "チーム", "icon": "resources/team.svg" }
+      ]
+    },
+    "views": {
+      "agentConfigTeam": [
+        { "id": "agentConfigTeamList", "name": "チーム" }
+      ]
+    },
+    "commands": [
+      { "command": "agentConfigTeamList.refresh", "title": "チームの一覧を更新する", "icon": "$(refresh)" },
+      { "command": "agentConfigTeamList.open", "title": "会話のタブを開く" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "agentConfigTeamList.refresh", "when": "view == agentConfigTeamList", "group": "navigation" }
+      ],
+      "commandPalette": [
+        { "command": "agentConfigTeamList.open", "when": "false" }
+      ]
+    }
+  }
+}
