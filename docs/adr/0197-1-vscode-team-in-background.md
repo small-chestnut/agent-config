@@ -1,6 +1,6 @@
 # 0197-1 VS Code では、PL が SE・PG・QA をバックグラウンドで始め、利用者を待つセッションを会話の画面へ引き取らせる
 
-状態: 提案
+状態: 採用
 日付: 2026-12-18
 対象: 全体
 置き換える: 0103-1 の「`start_session` の `use_worktree: true` でアプリに作らせる」(VS Code のとき)・0071-2 の「`start_session` の effort に high を渡す」(VS Code のとき)
