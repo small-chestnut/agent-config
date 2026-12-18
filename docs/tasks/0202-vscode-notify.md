@@ -113,6 +113,7 @@ $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell
 - 手順7は、`build_plugin.py` で作ったプラグインを VS Code の会話の画面のセッションに読ませる前提だが、VS Code の拡張機能の公式の資料(https://code.claude.com/docs/en/vs-code 、vs-code-guide 、plugins。2026-12-18 に読んだ)には、ローカルのフォルダのプラグインを読ませる方法(`--plugin-dir` に当たるもの)が無い。VS Code の会話の画面は、`/plugins` でマーケットプレイスから入れる方法と、ユーザースコープで入れたものが端末・デスクトップアプリ・VS Code で共通になる、とだけ書いてある。端末で `claude --plugin-dir` を使うと `CLAUDE_CODE_ENTRYPOINT` が `cli` になり、このフックは通知を出さないので、確かめにならない。
 - 確かめる前に、読ませ方を決めてほしい。案: 既定のブランチにマージして、マージの後のインストール(`claude plugin update`)をしてから、利用者に VS Code で確かめてもらう(確かめて直すべき点が出たら、直す作業を新しく起こす)。
 - 直した所: 手順7を、マージの前に PG がフックを直に動かして通知の出方と押したときの動きを確かめる所(サブタスク3)と、マージの後のインストールの後に VS Code の会話の画面で3つの場面を確かめる所(サブタスク4)に分けた。
+- 2回目の問い(サブタスク3の確認中に、利用者が指摘): 通知の送り元の名前が「Windows PowerShell」と出る。設計の手順5が、PowerShell の AppUserModelID を使うと決めているため。利用者は「VS Code は PowerShell ではない」と言い、VS Code の通知なのに送り元が PowerShell なのを望まない。この PC では、VS Code は AppUserModelID `Microsoft.VisualStudioCode` で登録されている(`Get-StartApps`)。これを使えば、送り元が「Visual Studio Code」になると考えられる(PG が試しに1つ出して、利用者に見てもらっている最中)。AppUserModelID を決め直してほしい。
 
 ## 実装
 
