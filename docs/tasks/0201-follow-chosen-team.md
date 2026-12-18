@@ -1,13 +1,13 @@
 # 0201-follow-chosen-team 書き換えをエディタに表示するチームを選ぶ
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0201-1 がコミットされている)
-- [/] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
+- [x] 2. チームの一覧の行から、エディタに表示するチームを選べるようにする(依存: 1)(完了条件: 手順1・2が済み、small のテストと lint が通る)
 - [ ] 3. VS Code で、選んだチームの書き換えだけにエディタが飛ぶのを確かめる(依存: 2)(完了条件: 手順3の結果が「実装」の節にある)
 
 ## ゴール
@@ -86,6 +86,13 @@ R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能
 ### サブタスクの前提
 
 ## 実装
+
+サブタスク2(手順2)。`team_list.py` のノードに `follow` を足し(`follow_folder`)、`extension.js`・`package.json` に目のボタン2つと、表示中の行の目のマーク(`iconPath`)を足した。
+
+- 実行: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium)216 件、すべて成功。追加した small は `tests/test_team_list.py` の 追うチームのフォルダ 3件(設計のテスト一覧の2行ぶん)。
+- lint: `python scripts/lint.py` 成功(重複 0)。`node --check extension.js` も成功。
+- 設計との差: なし。`fileChangeFollower.enable` が無いときは、設定を書き換える前に確かめて「File Change Follower が入っていません」を出す(設計は順を決めていない)。
+- 手順3(VS Code での確かめ)は、まだしていない。
 
 ## レビュー
 

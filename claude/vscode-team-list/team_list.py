@@ -52,6 +52,12 @@ def repo_parts(cwd: str) -> list[str]:
     return parts
 
 
+def follow_folder(cwd: str) -> str | None:
+    """書き換えを追うチームのフォルダ。cwd が worktree(続いた .claude・worktrees の下)でなければ、None。
+    リポジトリのフォルダそのものは、ほかのチームの書き換えと分けられない。(ADR 0201-1)"""
+    return cwd if len(repo_parts(cwd)) < len(path_parts(cwd)) else None
+
+
 def repo_key(parts: list[str]) -> str:
     return "/".join(normalize(p) for p in parts)
 
@@ -83,16 +89,17 @@ def waiting_text(value: str) -> str:
 
 
 def node(id_: str, label: str, children: list, expand: str | None = None, *,
-         description: str = "", tooltip: str = "", session_id: str | None = None) -> dict:
+         description: str = "", tooltip: str = "", session_id: str | None = None,
+         follow: str | None = None) -> dict:
     """描くツリーのノード。expand を省くと、子があれば collapsed、無ければ none。"""
     if expand is None:
         expand = "collapsed" if children else "none"
     return {"id": id_, "label": label, "description": description, "tooltip": tooltip,
-            "sessionId": session_id, "expand": expand, "children": children}
+            "sessionId": session_id, "expand": expand, "children": children, "follow": follow}
 
 
 def row_node(raw: dict, children: list, expand: str | None = None, *, description: str = "",
-             waiting: str = "") -> dict:
+             waiting: str = "", follow: str | None = None) -> dict:
     """会話の行のノード。ツールチップは、名前と、利用者待ちの文と、バックグラウンドの注意。"""
     lines = [raw["name"]]
     if waiting:
@@ -100,7 +107,7 @@ def row_node(raw: dict, children: list, expand: str | None = None, *, descriptio
     if raw.get("kind") == "background":
         lines.append(BACKGROUND_TIP)
     return node(raw["sessionId"], raw["name"] or raw["sessionId"][:8], children, expand,
-                description=description, tooltip="\n".join(lines), session_id=raw["sessionId"])
+                description=description, tooltip="\n".join(lines), session_id=raw["sessionId"], follow=follow)
 
 
 def group_repos(raws: list[dict]) -> dict[str, dict]:
@@ -126,7 +133,8 @@ def group_repos(raws: list[dict]) -> dict[str, dict]:
 
 
 def task_nodes(key: str, repo: dict, read_ticket) -> tuple[list[dict], int]:
-    """リポジトリのタスクごとのノードと、利用者待ちのあるタスクの数。タスクの名前の順。(ADR 0200-2)"""
+    """リポジトリのタスクごとのノードと、利用者待ちのあるタスクの数。タスクの名前の順。(ADR 0200-2)
+    チームのノード(SE の行と、SE の無いタスクの見出し)は、追うフォルダ follow を持つ。(ADR 0201-1)"""
     nodes, waiting_count = [], 0
     for name in sorted(repo["tasks"]):
         task = repo["tasks"][name]
@@ -136,9 +144,11 @@ def task_nodes(key: str, repo: dict, read_ticket) -> tuple[list[dict], int]:
         members = [row_node(m, []) for m in task["members"]]
         if se:
             description = "利用者待ち" if waiting else status
-            nodes.append(row_node(se, members, description=description, waiting=waiting))
+            nodes.append(row_node(se, members, description=description, waiting=waiting,
+                                  follow=follow_folder(se["cwd"])))
         else:
-            nodes.append(node(f"task:{key}:{name}", name, members, "collapsed"))
+            nodes.append(node(f"task:{key}:{name}", name, members, "collapsed",
+                              follow=follow_folder(task["members"][0]["cwd"])))
     return nodes, waiting_count
 
 

@@ -20,14 +20,22 @@
     },
     "commands": [
       { "command": "agentConfigTeamList.refresh", "title": "チームの一覧を更新する", "icon": "$(refresh)" },
-      { "command": "agentConfigTeamList.open", "title": "会話のタブを開く" }
+      { "command": "agentConfigTeamList.open", "title": "会話のタブを開く" },
+      { "command": "agentConfigTeamList.follow", "title": "このチームの書き換えを表示する", "icon": "$(eye)" },
+      { "command": "agentConfigTeamList.followAll", "title": "全部のチームの書き換えを表示する", "icon": "$(eye)" }
     ],
     "menus": {
       "view/title": [
-        { "command": "agentConfigTeamList.refresh", "when": "view == agentConfigTeamList", "group": "navigation" }
+        { "command": "agentConfigTeamList.refresh", "when": "view == agentConfigTeamList", "group": "navigation" },
+        { "command": "agentConfigTeamList.followAll", "when": "view == agentConfigTeamList", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "agentConfigTeamList.follow", "when": "view == agentConfigTeamList && viewItem == team", "group": "inline" }
       ],
       "commandPalette": [
-        { "command": "agentConfigTeamList.open", "when": "false" }
+        { "command": "agentConfigTeamList.open", "when": "false" },
+        { "command": "agentConfigTeamList.follow", "when": "false" },
+        { "command": "agentConfigTeamList.followAll", "when": "false" }
       ]
     }
   }
