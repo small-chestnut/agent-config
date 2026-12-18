@@ -30,7 +30,8 @@
 - 出力が `error` なら、その1行だけを出す。`team_list.py` を動かせなければ、「チームの一覧を読めません: <理由>」の1行だけを出す。
 - 作り直しても、利用者が開閉した行と見出しは、そのままにする(ノードの `id` を `TreeItem.id` にする)。
 - `sessionId` のある行を押すと、`vscode://anthropic.claude-code/open?session=<sessionId>` を開き、そのセッションの会話のタブが開く。開閉は、行の頭の ▸ でする。(ADR 0200-1)
-- `follow` のあるノードの行の右に、目のボタン「このチームの書き換えを追う」を出す。押すと、`follow` の VS Code で開いたフォルダからの相対パス(区切りは `/`)で、ワークスペースの設定の `fileChangeFollower.includePatterns` を `["<相対パス>/**"]` にし、File Change Follower の追うのを始め(`fileChangeFollower.enable`)、一覧を読み直す。`follow` が開いたフォルダの外なら、設定を変えずに「開いたフォルダの外のチームは追えません。そのリポジトリを VS Code で開いてください」を、File Change Follower が無ければ「File Change Follower が入っていません」を出す。(ADR 0201-1)
-- 見出しのボタン「すべての書き換えを追う」を押すと、ワークスペースの設定の `fileChangeFollower.includePatterns` を消し、一覧を読み直す。(ADR 0201-1)
-- ワークスペースの設定の `fileChangeFollower.includePatterns` が、ノードの `["<相対パス>/**"]` と同じなら、その行の説明の末尾に「 · 追っている」を足す。
-- 追うボタンと「すべての書き換えを追う」は、コマンドパレットに出さない。
+- `follow` のあるノードの行の右に、目のボタン「このチームの書き換えを表示する」(マウスを乗せたときに出る)を出す。押すと、`follow` の VS Code で開いたフォルダからの相対パス(区切りは `/`)で、ワークスペースの設定の `fileChangeFollower.includePatterns` を `["<相対パス>/**"]` にし、File Change Follower の追うのを始め(`fileChangeFollower.enable`)、一覧を読み直す。`follow` が開いたフォルダの外なら、設定を変えずに「開いたフォルダの外のチームは追えません。そのリポジトリを VS Code で開いてください」を、File Change Follower が無ければ「File Change Follower が入っていません」を出す。(ADR 0201-1)
+- 見出しの目のボタン「全部のチームの書き換えを表示する」を押すと、ワークスペースの設定の `fileChangeFollower.includePatterns` を消し、一覧を読み直す。(ADR 0201-1)
+- ワークスペースの設定の `fileChangeFollower.includePatterns` が、ノードの `["<相対パス>/**"]` と同じなら、その行の頭に目のマークを出す。
+- 2つのボタンは、VS Code で開いたフォルダの `.vscode/settings.json` を作るか書き換える。
+- 2つのボタンは、コマンドパレットに出さない。
