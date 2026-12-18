@@ -1,6 +1,6 @@
 # 0196-multi-model VS Code で task-team を動かし、書き換えを追う
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -10,7 +10,7 @@ PC: Reo-Desktop
 - [x] 2. VS Code で手で試す(完了条件: 利用者が、VS Code の中で、試しの PG に話しかけ、書き換えを追えたと言う)
 - [x] 3. 設計を書く(完了条件: 設計の節と ADR を書き終える)
 - [x] 4. 設計レビューを受ける(依存: 3)(完了条件: QA が設計を承認する)
-- [ ] 5. 分けたタスクのチケットを作る(依存: 4)(完了条件: 分けた2つのタスクの「未着手」のチケットがある)
+- [x] 5. 分けたタスクのチケットを作る(依存: 4)(完了条件: 分けた2つのタスクの「未着手」のチケットがある)
 
 ## ゴール
 
@@ -116,6 +116,8 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 出典: https://code.visualstudio.com/docs/agents/run/agent-harnesses ・ https://code.visualstudio.com/docs/agents/run/tools ・ https://code.claude.com/docs/en/cross-session-messaging ・ https://code.claude.com/docs/en/agent-view ・ https://marketplace.visualstudio.com/items?itemName=DamianEdwards.file-change-follower ・ チームの共有ノートの 0196-apps-research.md
 
 ## 実装
+
+- 分けたタスクのチケット: `docs/tasks/0197-vscode-task-team.md`(モックアップを `0197-vscode-task-team/vscode-env.svg` へ写した。利用者が、話す画面はターミナルでなくモックアップの右の会話の画面だと言ったので、要件に足した)・`docs/tasks/0198-multi-vendor-models.md`。どちらも既定のブランチに push 済み。
 
 ## レビュー
 
