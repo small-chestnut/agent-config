@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,6 +8,9 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が、要件を読んで設計に進めると言う)
 - [x] 2. VS Code で、PL が始めたセッションに会話の画面で話せるかを試す(完了条件: 試した結果が設計の節にある)
+- [ ] 3. VS Code の PL の手順と、関わる規則の文を書く(依存: 2)(完了条件: 手順1のファイルがコミットされている)
+- [ ] 4. フックの止めたときの文を直す(依存: 2)(完了条件: 手順2のテストが通る)
+- [ ] 5. VS Code とデスクトップアプリで、チームが自動で動くのを確かめる(依存: 3・4)(完了条件: 手順3の4つを利用者と確かめた)
 
 ## ゴール
 
@@ -76,6 +79,13 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 - なぜ: 複数のタスクを回し続けてもらうようなことが、できなくなるのは嫌だから。コードが動くのを見られる形にするのだから、いつやるかは関係なく、自動でチームが動くことは、どちらのアプリでもできないと困る。
 - 受け入れ条件 R11-1: 利用者が何も押さなくても、PL が SE・PG・QA のセッションを始め、タスクを進められる。
 
+### R12 PL がチームを作って SE に誘導する流れ
+
+- 要件: 利用者が PL と話すと、PL がチームを作って SE に誘導し、利用者は今のように SE と要件定義をして、設計を任せたらチームが動き、動いているチームがどこを編集しているかを追える。
+- 決定者: 利用者
+- なぜ: 利用者が求める使い方の流れだから。
+- 受け入れ条件 R12-1: VS Code で、利用者が PL に話した後、利用者がセッションを探さずに SE の会話の画面が開き、SE と要件定義をして設計を任せると、利用者が何もしなくてもチームがタスクを進め、その書き換えを File Change Follower で追える。
+
 ### 分けたタスク
 
 確かめる順に並べる。コンテキストの量で1つのタスクに収まらないため、利用者が最初に確かめる「VS Code でチームが動くこと」をこのタスクに残し、ほかを分けた。
@@ -101,15 +111,14 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ### 決まっていない問い
 
-- PG の worktree を File Change Follower が見るフォルダにどう入れるか。
-- ADR 0103-1(worktree をアプリに作らせる)と 0071-2(`start_session` の effort)を、新しい ADR で置き換えるか。
+- PG の worktree(`claude --bg -w` が作る `.claude/worktrees/<名前>`)の書き換えを、File Change Follower が追えるか(手順3で確かめる)。
 - 書き換える所の候補(元のタスクで見つけた所): `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
 
 ## 設計
 
 ### やり方
 
-- VS Code では、PL が SE・PG・QA の全部を `claude --bg` で始め、利用者が SE と話すときは、PL が SE を止めて会話の画面に SE のタブを開き、利用者が送った最初の言葉で会話の画面が SE を引き取る(R4・R7・R11、試した結果の1〜4)。夜中だけデスクトップアプリで回す案は、利用者が、いつやるかに関わらずどちらのアプリでも自動でチームが動かないと困ると答えたので、とらない。
+- VS Code では、PL が SE・PG・QA の全部を `claude --bg` で始め、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開き、利用者が送った最初の言葉で会話の画面がそのセッションを引き取る(R4・R7・R11・R12、試した結果の1〜4)。夜中だけデスクトップアプリで回す案は、利用者が、いつやるかに関わらずどちらのアプリでも自動でチームが動かないと困ると答えたので、とらない。
 
 ### 試した結果
 
@@ -120,6 +129,38 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 3. `claude stop <id>` で止めた後に、会話の画面で「Try again」を押して送ると、会話の画面がそのセッションを引き取り、返事が来る。
 4. 会話の画面が引き取ったセッションは `ListAgents` に出て、デスクトップアプリのセッションと `SendMessage` で行きも帰りも届く。
 5. `code --open-url "vscode://anthropic.claude-code/open?prompt=<URL エンコードした文>"` で、VS Code に新しい会話のタブが開き、入力欄に文が入る。利用者が送ると、そのセッションが始まり、`SendMessage` でデスクトップアプリのセッションに届く。文は自動では送られない(拡張機能が、外から渡された文を利用者に確かめさせる作り)。
+
+### ADR
+
+- 0197-1 VS Code では、PL が SE・PG・QA をバックグラウンドで始め、利用者を待つセッションを会話の画面へ引き取らせる(提案)。0103-1 と 0071-2 の一部を、VS Code のときだけ置き換える。
+
+### 置くファイルと名前・データ
+
+- `claude/skills/task-team-lead/vscode.md`(新しく作る・規則の文・SE が書く): VS Code の中の PL の手順。`start_session`・`get_session`・`list_sessions`・`archive_session` の代わりに、`claude --bg`・`claude agents --json --all`・`claude stop`・`claude rm` を使う手順と、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開く手順(R4・R7・R11・R12、ADR 0197-1)。
+- `claude/skills/task-team-lead/SKILL.md` 49行目(「次の場面になったら…読む」の行): 場面に「`start_session` が無い(VS Code の中で動いている): `vscode.md`」を足す。デスクトップアプリで読む量は、この場面の文だけ増える(R9)。
+- `claude/skills/task-team-se/SKILL.md` 119行目(`set_session_title` の行): `set_session_title` が無ければ題名を変えない、を足す(R9)。
+- `claude/skills/task-team/SKILL.md` 31行目(「利用者待ち」の行): `start_session` が無いときは、リンクを書かない(PL が会話の画面にタブを開くため)、を足す(R7・R12)。
+- `claude/hooks/block_new_branch_worktree.py` の `MESSAGE`(コードの中の文・PG が入れる): 次の一字一句にする(R9)。
+  「新しいブランチの worktree を git で作るのを止めました。新しいタスクの worktree は、start_session の use_worktree: true でアプリに作らせ(start_session が無い VS Code の中では claude --bg -w <名前> で作らせ)、アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません。ほかの PC から続けるタスクは、git fetch の後に git worktree add <フォルダ> <作業ブランチ> で作ってください。」
+- `docs/specs/block_new_branch_worktree.py.md`: 止めたときに返す文の所を、上の `MESSAGE` に合わせる(R9)。
+
+### 手順
+
+1. SE が、ADR 0197-1 と、上の規則の文(vscode.md・3つの SKILL.md の行)を書いてコミットする(R4・R7・R9・R11)。
+2. PG が、`MESSAGE` と仕様を直し、small のテストを通す(R9)。
+3. 利用者と、VS Code で次を確かめる(R4-2・R7-1・R9-1・R11-1)。結果は「実装」の節に書く。
+   - VS Code の会話の画面の PL に、小さな試しのタスクを頼み、利用者が何も押さずに SE・PG・QA が始まって `SendMessage` でタスクが進む。
+   - SE が利用者を待つと、PL が SE のタブを開き、利用者が送った言葉に SE が答え、要件定義の後に設計を任せると、チームが動き続ける。
+   - PG の書き換えを、File Change Follower で追える(PG の worktree が VS Code で開いたフォルダの中にあるか)。
+   - デスクトップアプリの PL で、今のとおりチームが動く。
+
+### テスト一覧
+
+| テスト名 | テストサイズ | 受け入れ条件 |
+|---|---|---|
+| `tests/test_block_new_branch_worktree.py` の止めたときの文のテスト(40行目)を、新しい `MESSAGE` の VS Code の所も確かめる形に直す | small | R9-1 |
+
+### サブタスクの前提
 
 ## 実装
 
