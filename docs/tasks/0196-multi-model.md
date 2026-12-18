@@ -5,15 +5,16 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: まず手で試してから規則を書き換える順でよいかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
-- [/] 2. 設計を書く(完了条件: 設計の節と ADR を書き終える)
+- [x] 2. VS Code で手で試す(完了条件: 利用者が、VS Code の中で、試しの PG に話しかけ、書き換えを追えたと言う)
+- [/] 3. 設計を書く(完了条件: 設計の節と ADR を書き終える)
 
 ## ゴール
 
-task-team のマルチセッションの進め方を活かしたまま、VS Code の中で、AI がコードを書き換えていく様を追いながら、Claude のチームで開発できる環境を試す。
+task-team のマルチセッションの進め方を活かしたまま、VS Code の中で、AI がコードを書き換えていく様を追いながら、Claude のチームで開発できる土台が動くことを、利用者が手で確かめ、その決定を ADR に残す。
 
-範囲外: Claude でない会社のモデルの使い分け(分けたタスク)。Claude の中の Sonnet・Opus・Fable の使い分け。
+範囲外: task-team の規則を VS Code 用に書き換えること(分けたタスク)。Claude でない会社のモデルの使い分け(分けたタスク)。Claude の中の Sonnet・Opus・Fable の使い分け。
 
 ## 要件
 
@@ -54,6 +55,16 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 ### 分けたタスク
 
+#### task-team の規則を VS Code 用に書き換える
+
+ゴール: PL・SE・PG・QA の規則とフックを、VS Code の中の Claude Code の CLI のセッション(ADR 0196-1)で動く形に書き換える。
+
+なぜ分けたか: このタスクのコンテキストが大きくなり、書き換えの設計まで続けると自動の圧縮を超える見込みだから。利用者が最初に確かめる「土台が動くか」は、このタスクで確かめた。
+
+- 要件: このタスクの R1・R2・R4・R5・R6 を引き継ぐ(なぜも同じ)。受け入れ条件: VS Code の中で、PL が `claude --bg` で SE・PG・QA を始め、セッションどうしの `SendMessage` で1つのタスクを終え、利用者が File Change Follower で書き換えを追える。
+- 置き換える所: `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
+- 決まっていない問い: デスクトップアプリで動く今の形も残すか。利用者が話す画面を、VS Code のターミナル(`claude attach`)にするか、Claude Code の拡張機能の会話の画面にできるか。PG の worktree を File Change Follower が見るフォルダにどう入れるか。
+
 #### Claude とほかの会社のモデルを使い分ける
 
 ゴール: VS Code の中の task-team で、役割のセッションを、Claude とほかの会社のモデルで使い分けられるようにする。
@@ -71,26 +82,33 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 ### 決まっていない問い
 
-- R6 により、VS Code の組み込みの Claude ハーネス(Copilot か API キーが要る)は使えない。Claude は Anthropic の Claude Code(拡張機能か、VS Code のターミナルの CLI)で動かす。拡張機能には、セッションを自動で始める手段が無い(URI は文を入れるだけで送らない)。
-- 2026-12-18 にこの PC(Claude Code 2.1.325・Windows)で確かめたこと: `claude --bg --name <名前> "<文>"` で別のセッションを始められ、`SendMessage` で行きも帰りも届き、`claude stop <id>` で止められる。`-w <名前>` で worktree も作れる。利用者が VS Code のターミナルで `claude attach <id>` して話せるかは、まだ確かめていない。
-- 進め方: まず利用者が VS Code で手で試し(このタスク)、良ければ task-team の規則を VS Code 用に書き換える(分けるタスク)か。
-- R2 は、既にある拡張機能(File Change Follower か Agent Live View)と、worktree を VS Code のワークスペースに足す手順で満たせる見込み。
-- R4 で、作られた側のセッション(SE・PG・QA)から PL や別の役割へメッセージを送れるか・エージェントが自分の題名を付けられるかは、資料に無く、手で確かめる。
+- なし
 
 ## 設計
 
 ### ADR
 
+- `docs/adr/0196-1-task-team-on-vscode.md`(提案): task-team を、VS Code の中の Claude Code の CLI のセッションで動かし、書き換えは File Change Follower で追う。(R1・R2・R4・R5・R6)
+
 ### 置くファイルと名前・データ
 
+- `docs/adr/0196-1-task-team-on-vscode.md`(R1・R2・R4・R5・R6)
+- リポジトリのほかのファイルは変えない。試しは SE の scratchpad のフォルダで、利用者の PC の VS Code に拡張機能 `anthropic.claude-code` と `DamianEdwards.file-change-follower` を入れて行った(利用者が入れてよいと言った)。
+
 ### 手順
+
+1. 試し(SE が利用者と行い、済んだ): scratchpad に `src/button.css`・`src/price.js` と `.vscode/settings.json`(`fileChangeFollower.enabled: true`)を置いて `code` で開き、`claude --bg --name "試し PG"` で試しの PG を始めて6回ずつ書き換えさせ、利用者が `claude attach <id>` で話しかけた。結果: 利用者が「追えた」と言った(R1-1・R2-1・R6-1。ログに「Claude Ultra」と出た)。`SendMessage` は行きも帰りも届いた(R4-1 の連絡の所)。
+2. 確かめ方: ADR 0196-1 の前提4〜6が、手順1の結果と合っているかを読む。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| なし(コードを変えない) | - | - |
 
 ### サブタスクの前提
+
+出典: https://code.visualstudio.com/docs/agents/run/agent-harnesses ・ https://code.visualstudio.com/docs/agents/run/tools ・ https://code.claude.com/docs/en/cross-session-messaging ・ https://code.claude.com/docs/en/agent-view ・ https://marketplace.visualstudio.com/items?itemName=DamianEdwards.file-change-follower ・ チームの共有ノートの 0196-apps-research.md
 
 ## 実装
 
