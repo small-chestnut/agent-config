@@ -39,7 +39,7 @@ PC: Reo-Desktop
 
 File Change Follower 0.3.2 の配布物(`~/.vscode/extensions/damianedwards.file-change-follower-0.3.2/out/`)を、この PC で 2026-12-18 に読んだ。
 
-1. エディタに開くかは、`vscode.workspace.asRelativePath(<ファイル>, false)` の相対パスを、`excludePatterns`(合えば開かない)・ルートの `.gitignore`(`respectGitignore` が true のとき)・`includePatterns`(どれかに合えば追う)の順に minimatch(`dot: true`)で照らして決める(`changeFollower.js` の `shouldFollowFile`)。書き換えたセッションは見ない。
+1. エディタに開くかは、`vscode.workspace.asRelativePath(<ファイル>, false)` の相対パスを、`excludePatterns`(合えば開かない)・ルートの `.gitignore`(`respectGitignore` が true のとき)・`includePatterns`(どれかに合えば開く)の順に minimatch(`dot: true`)で照らして決める(`changeFollower.js` の `shouldFollowFile`)。書き換えたセッションは見ない。
 2. 設定 `fileChangeFollower` が変わると、すぐ読み直す(`extension.js` の `onDidChangeConfiguration`)。
 3. 有効にするコマンドは `fileChangeFollower.enable`。
 
@@ -49,7 +49,7 @@ File Change Follower 0.3.2 の配布物(`~/.vscode/extensions/damianedwards.file
 
 ### 置くファイルと名前・データ
 
-R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能への、エディタに表示するチームを選ぶボタンだけ。File Change Follower に、一覧の行から追うフォルダを選ぶ手段が無いため。
+R5-1: 作って足すのは、0200 で作ったチームの一覧の拡張機能への、エディタに表示するチームを選ぶボタンだけ。File Change Follower に、一覧の行からエディタに開くフォルダを選ぶ手段が無いため。
 
 - `claude/vscode-team-list/team_list.py`(PG): ノードに `follow` を足す(R14・ADR 0201-1)。
   - チームのノード(SE の行と、SE の無いタスクの見出し)は、チームのフォルダ(SE の行があれば SE の `cwd`、無ければ最初の PG・QA の `cwd`)。ただし、そのフォルダの要素の並びに、続いた `.claude`・`worktrees` が無ければ(リポジトリのフォルダそのもので、ほかのチームの書き換えと分けられない)、null。
