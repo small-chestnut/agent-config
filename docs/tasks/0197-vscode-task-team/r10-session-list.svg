@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="330" viewBox="0 0 660 330" font-family="'Yu Gothic UI', 'Segoe UI', sans-serif" font-size="13" role="img">
+  <title>VS Code の左のセッションの一覧の形</title>
+  <desc>今のデスクトップアプリと同じく、SE は上に固定して見え、PL の下に PG と QA が閉じた形でまとまる。</desc>
+  <rect width="660" height="330" fill="#1e1e1e"/>
+  <rect x="0" y="0" width="280" height="330" fill="#252526"/>
+  <text x="14" y="24" fill="#bbbbbb" font-size="11">Claude Code: Sessions</text>
+  <text x="14" y="56" fill="#9d9d9d" font-size="12">▾ 上に固定</text>
+  <rect x="8" y="66" width="264" height="28" rx="3" fill="#37373d"/>
+  <text x="22" y="85" fill="#ffffff">0197-vscode-task-team SE</text>
+  <text x="14" y="128" fill="#9d9d9d" font-size="12">▾ agent-config</text>
+  <text x="22" y="156" fill="#ffffff">agent-config PL｜0197</text>
+  <text x="250" y="156" fill="#cccccc">▸</text>
+  <text x="22" y="196" fill="#6f6f6f" font-size="12">(▸ を開くと、PL が始めた</text>
+  <text x="22" y="214" fill="#6f6f6f" font-size="12">  SE・PG・QA が PL の下に出る)</text>
+  <rect x="300" y="40" width="340" height="200" rx="6" fill="#ffffff" stroke="#e5484d" stroke-width="2"/>
+  <text x="316" y="68" fill="#1e1e1e">① 話す相手の SE は、上に固定して</text>
+  <text x="316" y="90" fill="#1e1e1e">    いつも見える。</text>
+  <text x="316" y="120" fill="#1e1e1e">② PL の下に、PL が始めたチームの</text>
+  <text x="316" y="142" fill="#1e1e1e">    セッションがまとまる。ふだんは</text>
+  <text x="316" y="164" fill="#1e1e1e">    閉じていて、PG・QA は見えない。</text>
+  <text x="316" y="200" fill="#8a8a8a" font-size="12">今のデスクトップアプリと同じ形。</text>
+  <text x="316" y="220" fill="#8a8a8a" font-size="12">VS Code でどう作るかは設計で決める。</text>
+</svg>
