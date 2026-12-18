@@ -1,6 +1,6 @@
 # 0203-vscode-team-missing-pl VS Code のチーム表示に、プロセスの止まった会話(会話を消した後の agent-config PL など)が出ない
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -98,3 +98,7 @@ PC: Reo-Desktop
 ## 実装
 
 ## レビュー
+
+- [ ] 設計に、新しいファイル `desktop_sessions.py` を拡張機能に入れる行が無い。`install_team_list.py` の `SOURCES`・仕様 `docs/specs/install_team_list.py.md`・`medium_test_install_team_list.py` のファイルの並びに無いままだと、手順3で入れ直した拡張機能で `team_list.py` が import で落ち、一覧が「チームの一覧を読めません」だけになる。
+- [ ] `main` が `read_desktop` を直に呼ぶ設計で、差し替える手立てが無い。`tests/test_team_list.py` の `main` のテスト(`test_引数のフォルダが無くても動き_nodesを出す` は `nodes` が空と確かめる)が、この PC のプロセスと保存ファイルを読んで small でなくなり、止まった会話が足されて落ちる。
+- [ ] Nit: `read_stores` の返す `Store` の形が書かれておらず、`Record` の項目の並びに `id` が無い(`team_list.py` の所で後から足している)。
