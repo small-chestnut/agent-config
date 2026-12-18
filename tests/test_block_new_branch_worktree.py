@@ -39,13 +39,14 @@ class 新しいブランチのworktree(unittest.TestCase):
                     self.assertEqual(code, 2)
                     self.assertIn("start_session の use_worktree: true でアプリに作らせ", err)
 
-    def test_止めたときに返す文は使い回されたフォルダをそのまま使うこととほかのPCの作り方を伝える(self):
+    def test_止めたときに返す文は使い回されたフォルダをそのまま使うこととVSCodeとほかのPCの作り方を伝える(self):
         for command in ("git worktree add -b feature ../wt",
                         "git worktree add -b feature ../wt origin/feature"):
             with self.subTest(command=command):
                 code, _, err = run_hook("Bash", command)
                 self.assertEqual(code, 2)
                 self.assertIn("アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください", err)
+                self.assertIn("start_session が無い VS Code の中では、claude --bg -w <名前> で作らせてください", err)
                 self.assertIn("ほかの PC から続けるタスクは、git fetch の後に "
                               "git worktree add <フォルダ> <作業ブランチ> で作ってください", err)
 
