@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 設計レビュー済み
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -120,17 +120,16 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 #### 追うチームを選んで、そのチームの書き換えを追う
 
 - ゴール: 複数のチームが同時に動くとき、利用者が選んだチームの書き換えだけを、エディタで追えるようにする。
-- 要件(R5 の `vscode-env.svg` の「PG を追っている ▾」と R13 から):
+- 要件 R14(R5 の `vscode-env.svg` の「PG を追っている ▾」と R13 から):
   - 要件: 複数のチームが同時に動くとき、利用者は、追うチーム(と役割)を選んで、そのチームの書き換えだけをエディタで追える。
   - 決定者: 利用者
   - なぜ: R5 の形で、追う相手を替えられることを決めており、R13 で複数のチームが同時に動くから。
-  - 受け入れ条件: 2つのチームが同時に書き換えているとき、選んだチームの書き換えだけに、エディタが飛ぶ。
+  - 受け入れ条件 R14-1: 2つのチームが同時に書き換えているとき、選んだチームの書き換えだけに、エディタが飛ぶ。
   - 今分かっていること: File Change Follower 0.3.2 には、追うファイルを絞る設定 `fileChangeFollower.includePatterns`・`excludePatterns`・`respectGitignore` がある。
 
 ### 決まっていない問い
 
 - PG の worktree(`claude --bg -w` が作る `.claude/worktrees/<名前>`)の書き換えを、File Change Follower が追えるか(手順3で確かめる)。
-- 書き換える所の候補(元のタスクで見つけた所): `start_session`・`set_session_title`・`list_sessions`・`archive_session`・`get_session`・`set_pinned`・分割表示を使う規則(task-team-lead・task-team-se の SKILL.md)と、それを前提にするフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py・block_new_branch_worktree.py の文)とその仕様・テスト。
 
 ## 設計
 
@@ -154,22 +153,31 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ### 置くファイルと名前・データ
 
-- `claude/skills/task-team-lead/vscode.md`(新しく作る・規則の文・SE が書く): VS Code の中の PL の手順。`start_session`・`get_session`・`list_sessions`・`archive_session` の代わりに、`claude --bg`・`claude agents --json --all`・`claude stop`・`claude rm` を使う手順と、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開く手順(R4・R7・R11・R12、ADR 0197-1)。
-- `claude/skills/task-team-lead/SKILL.md` 49行目(「次の場面になったら…読む」の行): 場面に「`start_session` が無い(VS Code の中で動いている): `vscode.md`」を足す。デスクトップアプリで読む量は、この場面の文だけ増える(R9)。
+- R1・R6 は、0196-multi-model で満たした(ADR 0196-1 の前提3・6・7: VS Code の中の Claude Code が今の契約でサインインし、指示とコードの確認が1つのアプリでできた)。このタスクでは手順3で、もう一度確かめる。
+- R5-1: このタスクで作って足す拡張機能は無い(規則の文とフックの文を直すだけ)。
+
+- `claude/skills/task-team-lead/vscode.md`(新しく作る・規則の文・SE が書く): VS Code の中の PL の手順。`start_session`・`get_session`・`list_sessions`・`archive_session` の代わりに、`claude --bg`・`claude agents --json --all`・`claude stop`・`claude rm` を使う手順と、子セッションが利用者を待つと通知したら、PL がそのセッションを止めて会話の画面にタブを開く手順(R4・R7・R11・R12、ADR 0197-1)。次を含む。
+  - 名前: `--name` に、デスクトップアプリの `title` と同じ `<英語の短い名前> SE`(PG・QA も同じ)を渡し、PL は複数のチームのセッションを、この英語の短い名前で見分ける(R13)。
+  - モデルと effort: `--model`・`--effort` で、デスクトップアプリと同じもの(SE・QA は `claude-opus-5-5` の high、PG は `claude-sonnet-5-5` の high)を渡す(ADR 0197-1・0067-1)。
+  - permission mode: `--permission-mode auto` で始める。auto は、許可を求めて止まらず、危ないと判断した操作を止めて続ける(拡張機能の README の「Auto, which runs what it judges lower-risk and blocks the rest」)。止められた操作で利用者の許可が要るものは、task-team の今の規則(「利用者待ち」に書いて PL に通知)で利用者に届く(R11-1)。
+  - 進行中か、まだ始めないタスクかの見分け: VS Code では SE が題名を変えられないので、PL は、会話を圧縮したか消した直後に、`claude agents --json --all` で名前が ` SE` で終わるセッションに、タスク名とステータスを `SendMessage` で聞き、その返事で組み立て直す(task-team-lead の SKILL.md 59行目の代わり)(R9・R11)。
+- `claude/skills/task-team-lead/SKILL.md` 44行目(「次の場面になったら…読む」の行): 場面に「`start_session` が無い(VS Code の中で動いている): `vscode.md`」を足す。デスクトップアプリで読む量は、この場面の文だけ増える(R9)。
 - `claude/skills/task-team-se/SKILL.md` 119行目(`set_session_title` の行): `set_session_title` が無ければ題名を変えない、を足す(R9)。
 - `claude/skills/task-team/SKILL.md` 31行目(「利用者待ち」の行): `start_session` が無いときは、リンクを書かない(PL が会話の画面にタブを開くため)、を足す(R7・R12)。
 - `claude/hooks/block_new_branch_worktree.py` の `MESSAGE`(コードの中の文・PG が入れる): 次の一字一句にする(R9)。
-  「新しいブランチの worktree を git で作るのを止めました。新しいタスクの worktree は、start_session の use_worktree: true でアプリに作らせ(start_session が無い VS Code の中では claude --bg -w <名前> で作らせ)、アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません。ほかの PC から続けるタスクは、git fetch の後に git worktree add <フォルダ> <作業ブランチ> で作ってください。」
+  「新しいブランチの worktree を git で作るのを止めました。新しいタスクの worktree は、start_session の use_worktree: true でアプリに作らせ、アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません。start_session が無い VS Code の中では、claude --bg -w <名前> で作らせてください。ほかの PC から続けるタスクは、git fetch の後に git worktree add <フォルダ> <作業ブランチ> で作ってください。」
 - `docs/specs/block_new_branch_worktree.py.md`: 止めたときに返す文の所を、上の `MESSAGE` に合わせる(R9)。
 
 ### 手順
 
+- 3つの SKILL.md に足す文と vscode.md の行の末尾には、ADR 0197-1 の番号を付ける。
+
 1. SE が、ADR 0197-1 と、上の規則の文(vscode.md・3つの SKILL.md の行)を書いてコミットする(R4・R7・R9・R11)。
 2. PG が、`MESSAGE` と仕様を直し、small のテストを通す(R9)。
-3. 利用者と、VS Code で次を確かめる(R4-2・R7-1・R9-1・R11-1・R12-1・R13-1)。結果は「実装」の節に書く。
+3. 利用者と、VS Code で次を確かめる(R1-1・R2-1・R4-2・R6-1・R7-1・R9-1・R11-1・R12-1・R13-1)。結果は「実装」の節に書く。
    - VS Code の会話の画面の PL に、小さな試しのタスクを頼み、利用者が何も押さずに SE・PG・QA が始まって `SendMessage` でタスクが進む。
    - SE が利用者を待つと、PL が SE のタブを開き、利用者が送った言葉に SE が答え、要件定義の後に設計を任せると、チームが動き続ける。
-   - PG の書き換えを、File Change Follower で追える(PG の worktree が VS Code で開いたフォルダの中にあるか)。
+   - PG の書き換えを、File Change Follower で追える(PG の worktree が VS Code で開いたフォルダの中にあるか)(R2-1)。
    - PL が2つ目のタスクのチームも始め、2つのチームが同時に進む(R13-1)。
    - デスクトップアプリの PL で、今のとおりチームが動く。
 
@@ -185,12 +193,12 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 
 ## レビュー
 
-- [ ] ADR 0197-1 の「置き換える」は 0071-2 の「effort に high を渡す」を VS Code のときだけ置き換えるとするが、「決めたこと」に VS Code での effort の決め方が無く、何に置き換わるかが決まらない。
-- [ ] R1・R2・R5・R6(引き継いだ要件)は、どの設計の行もテストも番号で指していない(満たす行か、0196-multi-model で満たした旨が無い)。
-- [ ] VS Code では SE が `set_session_title` で題名を変えないとするが、task-team-lead の SKILL.md 59行目は、進行中か、まだ始めないタスクかを `list_sessions` の SE の題名で見分け、圧縮の後に組み立て直す。VS Code でその代わりに何で見分けるかが設計に無い。R13 で複数のチームが同時に回ると、PL がどのセッションがどのタスクのものかも見分けられない(R9・R11・R13)。
-- [ ] `claude --bg` で始めるセッションの permission mode(`claude --help` に `--permission-mode` がある)と、バックグラウンドのセッションが許可を求めて止まったときに利用者へどう届くかが設計に無く、利用者が何もしなくても回るか(R11-1)が決まらない。
-- [ ] `block_new_branch_worktree.py` の新しい `MESSAGE` の「アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません」が、括弧の中の `claude --bg -w` で作った worktree にも当てはまると読める。ADR 0103-1 の理由1の記録はアプリが作ったものだけで、`claude --bg -w` の worktree で信頼を聞かれないことは試した結果に無い。
-- [ ] Nit: 「置くファイル」の task-team-lead の SKILL.md の「次の場面になったら…読む」の行は、49行目でなく44行目。
-- [ ] Nit: 3つの SKILL.md に足す文に ADR 0197-1 の番号を付けるかが、設計に書かれていない。
-- [ ] Nit: 「決まっていない問い」の書き換える所の候補に、設計で触らないことにしたフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py)と道具が残ったまま。
-- [ ] Nit: 分けたタスク「追うチームを選んで…」の要件と受け入れ条件に、ほかの分けたタスク(R8・R10)のような番号が無い。
+- [x] ADR 0197-1 の「置き換える」は 0071-2 の「effort に high を渡す」を VS Code のときだけ置き換えるとするが、「決めたこと」に VS Code での effort の決め方が無く、何に置き換わるかが決まらない。
+- [x] R1・R2・R5・R6(引き継いだ要件)は、どの設計の行もテストも番号で指していない(満たす行か、0196-multi-model で満たした旨が無い)。
+- [x] VS Code では SE が `set_session_title` で題名を変えないとするが、task-team-lead の SKILL.md 59行目は、進行中か、まだ始めないタスクかを `list_sessions` の SE の題名で見分け、圧縮の後に組み立て直す。VS Code でその代わりに何で見分けるかが設計に無い。R13 で複数のチームが同時に回ると、PL がどのセッションがどのタスクのものかも見分けられない(R9・R11・R13)。
+- [x] `claude --bg` で始めるセッションの permission mode(`claude --help` に `--permission-mode` がある)と、バックグラウンドのセッションが許可を求めて止まったときに利用者へどう届くかが設計に無く、利用者が何もしなくても回るか(R11-1)が決まらない。
+- [x] `block_new_branch_worktree.py` の新しい `MESSAGE` の「アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません」が、括弧の中の `claude --bg -w` で作った worktree にも当てはまると読める。ADR 0103-1 の理由1の記録はアプリが作ったものだけで、`claude --bg -w` の worktree で信頼を聞かれないことは試した結果に無い。
+- [x] Nit: 「置くファイル」の task-team-lead の SKILL.md の「次の場面になったら…読む」の行は、49行目でなく44行目。
+- [x] Nit: 3つの SKILL.md に足す文に ADR 0197-1 の番号を付けるかが、設計に書かれていない。
+- [x] Nit: 「決まっていない問い」の書き換える所の候補に、設計で触らないことにしたフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py)と道具が残ったまま。
+- [x] Nit: 分けたタスク「追うチームを選んで…」の要件と受け入れ条件に、ほかの分けたタスク(R8・R10)のような番号が無い。

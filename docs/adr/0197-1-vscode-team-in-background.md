@@ -15,7 +15,7 @@
 
 ## 決めたこと
 
-VS Code では、PL が SE・PG・QA を `claude --bg` で始め、子セッションが利用者を待つと通知したら、PL がそのセッションを `claude stop` で止めて、`vscode://anthropic.claude-code/open?session=<sessionId>` で会話の画面にそのタブを開き、利用者が送った言葉で会話の画面がそのセッションを引き取る。デスクトップアプリでは、今の `start_session` の手順のまま。
+VS Code では、PL が SE・PG・QA を `claude --bg` で(モデルと effort は `--model`・`--effort` で渡して)始め、子セッションが利用者を待つと通知したら、PL がそのセッションを `claude stop` で止めて、`vscode://anthropic.claude-code/open?session=<sessionId>` で会話の画面にそのタブを開き、利用者が送った言葉で会話の画面がそのセッションを引き取る。デスクトップアプリでは、今の `start_session` の手順のまま。
 
 ## 捨てた案
 
