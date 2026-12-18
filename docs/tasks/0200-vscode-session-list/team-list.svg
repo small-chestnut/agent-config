@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="260" font-family="sans-serif" font-size="13">
+<rect width="560" height="260" fill="#f3f3f3"/>
+<rect x="12" y="12" width="300" height="236" rx="6" fill="#fff" stroke="#ccc"/>
+<text x="24" y="34" fill="#666" font-size="12">チーム(自作の一覧)</text>
+<line x1="12" y1="44" x2="312" y2="44" stroke="#ddd"/>
+<text x="24" y="66">agent-config PL</text><text x="250" y="66" fill="#666" font-size="12">待機中</text>
+<line x1="12" y1="78" x2="312" y2="78" stroke="#ddd"/>
+<text x="24" y="98" fill="#666" font-size="12">▾ 0200-vscode-session-list</text>
+<text x="44" y="120">SE</text><rect x="224" y="108" width="74" height="18" rx="4" fill="#fbecc8"/><text x="230" y="121" fill="#7a5200" font-size="11">利用者待ち</text>
+<text x="44" y="142" fill="#666" font-size="12">▸ PG・QA(2)</text>
+<line x1="12" y1="156" x2="312" y2="156" stroke="#ddd"/>
+<text x="24" y="176" fill="#666" font-size="12">▾ 0198-multi-vendor-models</text>
+<text x="44" y="198">SE</text><text x="250" y="198" fill="#666" font-size="12">実装中</text>
+<text x="44" y="220" fill="#666" font-size="12">▸ PG・QA(2)</text>
+<text x="330" y="90" fill="#444" font-size="12">行を押すと、そのセッションの</text>
+<text x="330" y="108" fill="#444" font-size="12">会話のタブが開く</text>
+<text x="330" y="140" fill="#444" font-size="12">PG・QA は、開いたときだけ並ぶ</text>
+<text x="330" y="172" fill="#444" font-size="12">一覧は、動いているセッション</text>
+<text x="330" y="190" fill="#444" font-size="12">から自動で作る</text>
+</svg>
