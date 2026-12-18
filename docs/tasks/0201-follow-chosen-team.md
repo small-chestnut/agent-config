@@ -212,6 +212,9 @@ R5-1: File Change Follower を使わず、チームの一覧の拡張機能に�
 ### 利用者と確かめた結果(手順3・R14-8 の後)
 
 - 2026-12-18、File Change Follower を切り、入れ直した拡張機能で、probe-0201 SE の会話のタブを開いて、probe-0201 のフォルダの2つのファイルを3回書き換えた。会話の右に差分が出て、「変えたファイル」に並んだ(利用者が「出た」と答えた)(R14-1・R14-4・R14-5・R14-8)。
+- LogiFee の R-1810 SE(デスクトップアプリで動くセッション)の行を押すと、会話の右に「Couldn't open that session here, so this is a new one. If it belongs to another folder, open that folder and use the link again.」と出て、空の会話が開いた。0201 SE(デスクトップアプリで動く、agent-config の worktree のセッション)でも、前に同じになった。デスクトップアプリで動くセッションの会話のタブを VS Code で開けないので、R14-3・R14-4 を満たしていない。原因を調べる。
+- 点の色が、デスクトップアプリと違った。デスクトップアプリでは橙は PL の行だけなのに、VS Code では、利用者待ちのあるチームの SE・PG・QA の全部が橙になった(R14-7)。設計の「チームのチケットの利用者待ちがあれば橙」が誤り。
+- probe-0201 SE の会話のタブには「This session is still open somewhere else」と出た(バックグラウンドで動いているため)。
 
 ## レビュー
 
