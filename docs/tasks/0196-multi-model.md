@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: まず手で試してから規則を書き換える順でよいかの答え [0196-multi-model SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 - [/] 2. 設計を書く(完了条件: 設計の節と ADR を書き終える)
 
@@ -71,7 +71,9 @@ task-team のマルチセッションの進め方を活かしたまま、VS Code
 
 ### 決まっていない問い
 
-- R6 により、VS Code の組み込みの Claude ハーネス(Copilot か API キーが要る)は使えない。Claude は Anthropic の Claude Code の拡張機能(Team 契約でサインインできる)で動かすことになり、組み込みのセッションどうしの連絡の道具が使えるかが変わる。
+- R6 により、VS Code の組み込みの Claude ハーネス(Copilot か API キーが要る)は使えない。Claude は Anthropic の Claude Code(拡張機能か、VS Code のターミナルの CLI)で動かす。拡張機能には、セッションを自動で始める手段が無い(URI は文を入れるだけで送らない)。
+- 2026-12-18 にこの PC(Claude Code 2.1.325・Windows)で確かめたこと: `claude --bg --name <名前> "<文>"` で別のセッションを始められ、`SendMessage` で行きも帰りも届き、`claude stop <id>` で止められる。`-w <名前>` で worktree も作れる。利用者が VS Code のターミナルで `claude attach <id>` して話せるかは、まだ確かめていない。
+- 進め方: まず利用者が VS Code で手で試し(このタスク)、良ければ task-team の規則を VS Code 用に書き換える(分けるタスク)か。
 - R2 は、既にある拡張機能(File Change Follower か Agent Live View)と、worktree を VS Code のワークスペースに足す手順で満たせる見込み。
 - R4 で、作られた側のセッション(SE・PG・QA)から PL や別の役割へメッセージを送れるか・エージェントが自分の題名を付けられるかは、資料に無く、手で確かめる。
 
