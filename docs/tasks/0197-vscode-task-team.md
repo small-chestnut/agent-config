@@ -1,6 +1,6 @@
 # 0197-vscode-task-team VS Code でも task-team を動かす規則に書き換える
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -184,3 +184,12 @@ PL・SE・PG・QA の規則とフックを、デスクトップアプリに加�
 ## 実装
 
 ## レビュー
+
+- [ ] ADR 0197-1 の「置き換える」は 0071-2 の「effort に high を渡す」を VS Code のときだけ置き換えるとするが、「決めたこと」に VS Code での effort の決め方が無く、何に置き換わるかが決まらない。
+- [ ] 手順3の確かめる所が R12-1 を指さない。R1・R2・R5・R6(引き継いだ要件)は、どの設計の行もテストも番号で指していない(満たす行か、0196-multi-model で満たした旨が無い)。
+- [ ] VS Code では SE が `set_session_title` で題名を変えないとするが、task-team-lead の SKILL.md 59行目は、進行中か、まだ始めないタスクかを `list_sessions` の SE の題名で見分け、圧縮の後に組み立て直す。VS Code でその代わりに何で見分けるかが設計に無い(R9・R11)。
+- [ ] `claude --bg` で始めるセッションの permission mode(`claude --help` に `--permission-mode` がある)と、バックグラウンドのセッションが許可を求めて止まったときに利用者へどう届くかが設計に無く、利用者が何もしなくても回るか(R11-1)が決まらない。
+- [ ] `block_new_branch_worktree.py` の新しい `MESSAGE` の「アプリが作った worktree は信頼済みと記録され、開くときに信頼を聞かれません」が、括弧の中の `claude --bg -w` で作った worktree にも当てはまると読める。ADR 0103-1 の理由1の記録はアプリが作ったものだけで、`claude --bg -w` の worktree で信頼を聞かれないことは試した結果に無い。
+- [ ] Nit: 「置くファイル」の task-team-lead の SKILL.md の「次の場面になったら…読む」の行は、49行目でなく44行目。
+- [ ] Nit: 3つの SKILL.md に足す文に ADR 0197-1 の番号を付けるかが、設計に書かれていない。
+- [ ] Nit: 「決まっていない問い」の書き換える所の候補に、設計で触らないことにしたフック(remind_pin_after_starting_se.py・remind_stop_tasks_after_archive_refused.py)と道具が残ったまま。
