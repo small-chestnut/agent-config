@@ -1,6 +1,6 @@
 # 0204-vscode-team-account VS Code のチーム表示と会話が、どの Claude のアカウントで動くかが分かる
 
-ステータス: 設計レビュー済み
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -45,7 +45,7 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 
 ### ADR
 
-- 0204-1(提案): チームの一覧は、VS Code の Claude が今ログインしているアカウントの会話だけを出し、そのアカウントを見出しに出す。0203-1 の「どのデスクトップアプリの保存ファイルの会話を出すか」を置き換える。
+- 0204-1(提案): チームの一覧は、VS Code の Claude が今ログインしているアカウントの会話だけを出し、そのアカウントを見出しに出す。今のアカウントのフォルダの中で出すフォルダを選ぶのは、0203-1 のとおり。
 - 読んだ ADR: 0203-1(保存ファイルを読む作り・読めなければ一覧を止めない)、0201-5(デスクトップアプリの使い勝手を落とさない)、0201-3(並びと印)。
 - 出典: 前提は、2026-12-18 にこの PC で `~/.claude.json`・`%APPDATA%\Claude` と `~/.claude-multi/accounts/Claude-sdtrans` の `claude-code-sessions/*/*/`・`~/.claude/projects/*/*.jsonl` を読んで確かめた(ADR 0204-1 の前提)。
 
@@ -54,10 +54,10 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 すべて `claude/vscode-team-list/` の下。仕様は `docs/specs/team_list.py.md`(設計のコミットで直した。PG は、直した仕様の「アカウント」の行に合わせる)。
 
 - `account.py`(新しく作る)(R1・R2)。冒頭の説明に、仕様のパスと ADR 0204-1 を書く。
-  - `Account`(`NamedTuple`): `uuid`・`org`・`email`・`plan`(どれも str。`plan` は無ければ空)。
-  - `read_account(config_dir: str | None = None) -> Account | None`: `config_dir`(省くと、環境変数 `CLAUDE_CONFIG_DIR` があればその値、無ければ `~`)の下の `.claude.json` の `oauthAccount` の `accountUuid`・`organizationUuid`・`emailAddress`・`planDisplayName` を読む。ファイルが無い・JSON でない・`accountUuid`・`organizationUuid`・`emailAddress` のどれかが空か文字列でなければ None。
+  - `Account`(`NamedTuple`): `uuid`・`org`・`email`・`org_name`・`plan`(どれも str。`org_name` と `plan` は無ければ空)。
+  - `read_account(config_dir: str | None = None) -> Account | None`: `config_dir`(省くと、環境変数 `CLAUDE_CONFIG_DIR` があればその値、無ければ `~`)の下の `.claude.json` の `oauthAccount` の `accountUuid`・`organizationUuid`・`emailAddress`・`organizationName`・`planDisplayName` を読む。ファイルが無い・JSON でない・`accountUuid`・`organizationUuid`・`emailAddress` のどれかが空か文字列でなければ None。
   - `read_owner(session_id: str, projects: Path) -> tuple[str, str] | None`: `<projects>/*/<session_id>.jsonl` の、`type` が `session-owner` の最後の行の `(accountUuid, organizationUuid)`。ファイルが無い・その行が無い・読めなければ None。ファイルは行ごとに読み、`session-owner` を含まない行は JSON として読まない(記録は数 MB になるため)。
-  - `label(account: Account | None) -> str`: `<email>(<plan>)`(全角の括弧)。`plan` が空なら `<email>`。None なら「アカウントを読めません」。
+  - `label(account: Account | None) -> str`: `<email> · <org_name>(<plan>)`(全角の括弧)。`org_name` が空か `<email>'s Organization`(個人の組織の既定の名前)なら ` · <org_name>` を省き、`plan` が空なら `(<plan>)` を省く。None なら「アカウントを読めません」。(R2-2: 同じメールアドレスで組織が違っても表示が違う)
 - `desktop_sessions.py`(R1)
   - `read_stores` は、フォルダごとに、`claude-code-sessions/<a>/<o>/` の `(a, o)` も返す。
   - `read_desktop(live_ids, account: Account | None, roots=desktop_roots)` は、`Desktop`(`NamedTuple`: `records`・`others`)を返す。`account` が None なら、`records` は今の `choose` の結果、`others` は空。`account` があれば、`records` は、`(a, o)` が `(account.uuid, account.org)` のフォルダだけに今の `choose` をかけた結果、`others` は、ほかのフォルダの Record の `cli`(None を除く)の集合。どこで例外が出ても `Desktop([], set())`(今と同じく一覧は止めない)。
@@ -84,7 +84,7 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 |---|---|---|
 | medium_test_account: `.claude.json` の `oauthAccount` からアカウントを読む・欠けていれば None・`CLAUDE_CONFIG_DIR` の下を読む | medium | R1-1・R2-1 |
 | medium_test_account: 会話の記録の最後の `session-owner` の行のアカウントを返す・無ければ None | medium | R1-1 |
-| test_account: `label` がメールアドレスとプランを出し、プランが無ければメールアドレスだけ、None なら「アカウントを読めません」 | small | R2-1・R2-2 |
+| test_account: `label` がメールアドレスと組織とプランを出し、個人の組織の既定の名前と空の組織・プランは省き、None なら「アカウントを読めません」。同じメールアドレスで組織が違えば違う表示になる | small | R2-1・R2-2 |
 | test_desktop_sessions: アカウントのフォルダだけを `records` にし、ほかのアカウントのフォルダの会話を `others` にする(アカウントが3つ以上でも) | small | R1-1・R1-2・R1-3 |
 | test_desktop_sessions: アカウントが None なら今までどおり | small | R1 |
 | test_team_list: 1〜4の順で、ほかのアカウントの行を捨てる(デスクトップアプリの会話を VS Code で開いて記録に今のアカウントの `session-owner` が入っても、保存ファイルのアカウントで決まる) | small | R1-1・R1-2・R1-3 |
@@ -97,5 +97,5 @@ VS Code のチーム表示と、そこから開く会話が、どの Claude の�
 
 ## レビュー
 
-- [ ] 設計の `label` は `<email>(<plan>)` だけだが、アカウントは `(accountUuid, organizationUuid)` の組で、同じアカウントが同じプランの2つの組織に入っていると、どちらでも表示が同じになり、R2-2(違うアカウントのとき表示が違う)に合わない(この PC でも、同じ accountUuid が2つの組織のフォルダを持つ。`oauthAccount` には `organizationName` もある。2026-12-18 に読んだ)。
-- [ ] ADR 0204-1 の「置き換える: 0203-1 の…(理由3)」は、設計・仕様と食い違う。設計と仕様は、今のアカウントのフォルダの中で、0203-1 の理由3の選び方(動いている会話のあるフォルダ、無ければ最近のフォルダ)をそのまま使い、仕様の行も (ADR 0203-1・0204-1) を指す。後のタスクが理由3を効いていない決定と読む。
+- [x] 設計の `label` は `<email>(<plan>)` だけだが、アカウントは `(accountUuid, organizationUuid)` の組で、同じアカウントが同じプランの2つの組織に入っていると、どちらでも表示が同じになり、R2-2(違うアカウントのとき表示が違う)に合わない(この PC でも、同じ accountUuid が2つの組織のフォルダを持つ。`oauthAccount` には `organizationName` もある。2026-12-18 に読んだ)。
+- [x] ADR 0204-1 の「置き換える: 0203-1 の…(理由3)」は、設計・仕様と食い違う。設計と仕様は、今のアカウントのフォルダの中で、0203-1 の理由3の選び方(動いている会話のあるフォルダ、無ければ最近のフォルダ)をそのまま使い、仕様の行も (ADR 0203-1・0204-1) を指す。後のタスクが理由3を効いていない決定と読む。
