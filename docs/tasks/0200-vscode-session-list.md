@@ -1,15 +1,16 @@
 # 0200-vscode-session-list 左のセッションの一覧に、話す相手だけを並べる
 
-ステータス: 実装レビュー済み
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code の左の「チーム」に、PL と各 SE が並び、PG・QA が畳まれるかを見てもらう [0200-vscode-session-list SE](#local_2e1941d6-0194-4133-8d8c-4a78d98df28d)
+- 利用者待ち: なし
 - [x] 1. VS Code の Sessions の一覧に、worktree のセッションとアーカイブの印を付けたセッションがどう出るかを試す(完了条件: 試した結果が設計の節にある)
 - [x] 2. 自作のチームの一覧の設計を書く(依存: 1)(完了条件: 設計の節が書かれ、PL に設計レビューを頼んだ)
 - [x] 3. チームの一覧の拡張機能を作る(依存: 2)(完了条件: 設計のテストが通る)
-- [/] 4. 2つのチームを回して、自作の一覧に PL と各 SE が出て、PG・QA が畳まれるのを確かめる(依存: 3)(完了条件: 利用者と確かめた結果が「実装」の節にある)
+- [ ] 4. チームの一覧を、PL の下に SE、SE の下に PG・QA を畳む形に作り直す(依存: 3)(完了条件: 設計のテストが通る)
+- [ ] 5. 2つのチームを回して、一番上に PL が出て、PL の下に各 SE、SE の下に PG・QA が畳まれるのを確かめる(依存: 4)(完了条件: 利用者と確かめた結果が「実装」の節にある)
 
 ## ゴール
 
@@ -30,10 +31,11 @@ VS Code の左のセッションの一覧で、利用者が普段話す PL と S
 
 ### R15 チームの一覧は、自作の拡張機能で VS Code の左に出す
 
-- 要件: R10 の一覧は、Claude Code の拡張機能の Sessions の一覧でなく、自作の小さな VS Code の拡張機能で、左に出す(`0200-vscode-session-list/team-list.svg`)。PL と、タスクごとの SE が並び、PG・QA はタスクの下に畳まれ、開いたときだけ並ぶ。一覧は動いているセッションから自動で作り、行を押すと、そのセッションの会話のタブが開く。元の Sessions の一覧は残る。
-- 決定者: Claude
-- なぜ: 元の Sessions の一覧は、外から分けたり畳んだりする手段が無い(設計の「試した結果」4)ため、R5 の「既にあるもので済まない所だけ作る」に当たる。利用者が、モックアップを見てこの形で進めると答えた。
+- 要件: R10 の一覧は、Claude Code の拡張機能の Sessions の一覧でなく、自作の小さな VS Code の拡張機能で、左に出す(`0200-vscode-session-list/team-list.svg`)。一番上に、いくつものリポジトリの PL が並び、PL を開くと同じリポジトリの SE が、SE を開くとそのタスクの PG・QA が並ぶ。一覧は動いているセッションから自動で作り、行を押すと、そのセッションの会話のタブが開く。元の Sessions の一覧は残る。
+- 決定者: 利用者
+- なぜ: 元の Sessions の一覧は、外から分けたり畳んだりする手段が無い(設計の「試した結果」4)ため、R5 の「既にあるもので済まない所だけ作る」に当たる。並びは、いくつものリポジトリで作業することもあるので、一番上に PL を並べ、PL の下に SE、SE の下に PG・QA を置きたいと利用者が言った。
 - 受け入れ条件 R15-1: 自作の一覧で行を押すと、そのセッションの会話のタブが VS Code に開く。
+- 受け入れ条件 R15-2: 2つのリポジトリで PL が動いているとき、一番上に2つの PL が並び、PL を開くとそのリポジトリの SE が、SE を開くとそのタスクの PG・QA が並ぶ。
 
 ### 分けたタスク
 
@@ -58,10 +60,12 @@ VS Code の拡張機能 Claude Code 2.1.352 と Claude Code 2.1.325 の CLI を�
 2. `archived.json` を置いた `probe-0200 archived` は、置いた約2分後の一覧で、畳まれた「Archived sessions」でなく、ほかと同じ所に出た。ウィンドウを読み直した後も同じ。外から置いた印では、VS Code の一覧のアーカイブにならない。
 3. 一覧から外れる「プログラムから動かすセッション」(会話の記録の `entrypoint` が `sdk-cli` など)にしようと、環境変数 `CLAUDE_CODE_ENTRYPOINT=sdk-cli` を付けて `claude --bg` で始めても、記録は `cli` のままだった。
 4. よって 2.1.352 の拡張機能では、PL が外から PG・QA を一覧から隠す・畳む手段が無い。一覧で隠せるのは、利用者の手の操作(右クリックの Archive・Move to Group・検索・絞り込み)と、設定 `claudeCode.archiveInactiveSessions`(しばらく動かないセッションを自動でアーカイブする)だけ。
+5. `claude agents --json` の行の欄は `cwd`・`kind`・`name`・`pid`・`sessionId`・`startedAt`・`status` だけで、どのセッションが始めたか(親)の欄は無い。デスクトップアプリで動くほかのリポジトリ(LogiFee)の PL と会話も出る(2026-12-18 にこの PC で読んだ)。よって、SE を置く PL は、同じリポジトリかで決める。
 
 ### ADR
 
-- 0200-1 VS Code のチームの一覧は、プラグインに入れた自作の拡張機能で、左に出す(提案)。
+- 0200-1 VS Code のチームの一覧は、プラグインに入れた自作の拡張機能で、左に出す(採用)。
+- 0200-2 チームの一覧は、リポジトリごとの PL の下に SE、SE の下に PG・QA を畳む(提案。0200-1 の並びを置き換える)。
 
 ### 置くファイルと名前・データ
 
@@ -69,42 +73,50 @@ R5-1: 作って足すのは、この拡張機能だけ。既にある一覧で�
 
 新しいモジュール `claude/vscode-team-list/`(プラグインに入り、`scripts/build_plugin.py` がそのまま写す)。
 
-- `team_list.py`(PG): `python team_list.py <VS Code で開いた1つ目のフォルダ>` で、`claude agents --json` を読み、チームの一覧の JSON を標準出力に出す(R10・R15)。
-  - `cwd` が、引数のフォルダかその下(`.claude/worktrees/` の下も)でない行は捨てる(Windows では大文字と小文字を区別しない)。ほかのリポジトリの会話と、そのウィンドウで開けない行を出さないため。
-  - 名前が `^(?P<task>.+) (?P<role>SE|PG|QA)$` に合う行はチームの一員。合わない行のうち、名前に `PL` を含む行は `pl`、ほかは `others` に入れる。
+- `team_list.py`(PG): `python team_list.py [<VS Code で開いた1つ目のフォルダ>]` で、`claude agents --json` を読み、チームの一覧の JSON を標準出力に出す(R10・R15)。
+  - 引数のフォルダで行を捨てない(いくつものリポジトリの PL を出すため。R15-2)。引数は、そのフォルダを含むリポジトリに `current` の印を付けるためだけに使い、無くてもよい。
+  - 行のリポジトリは、`cwd` に `.claude/worktrees/` があればその前まで、無ければ `cwd` そのもの(Windows では大文字と小文字を区別せずに同じリポジトリとみなす)。名前は、そのパスの最後のフォルダ名。
+  - 名前が `^(?P<task>.+) (?P<role>SE|PG|QA)$` に合う行はチームの一員。合わない行のうち、名前に `PL` を含む行は `pl`、ほかは `others` に入れる。チームは、リポジトリとタスク名の組でまとめる。
   - 同じ `sessionId` の行が2つあれば(バックグラウンドの行と、会話の画面が引き取った後の行)、`kind` が `interactive` の行を残す。
-  - チケットは、SE の行があれば SE の `cwd`、無ければ引数のフォルダの下の `docs/tasks/<task>.md`、無ければ `docs/tasks/????-<task>.md` に1つだけ合うファイルとし、そこから、「ステータス: 」と「利用者待ち: 」の行の値を読む。利用者待ちの値は、`[...](...)` のリンクを除き、「なし」なら空にする。どちらも無ければ空。
-  - 出力: `{"pl": [<行>], "others": [<行>], "teams": [{"task", "status", "waiting", "se": <行 か null>, "members": [<PG・QA の行>]}]}`。<行> は `{"name", "role", "sessionId", "kind", "state"}`(`state` は `claude agents` の `status`、無ければ `state`)。`teams` は `task` の名前順。
+  - チケットは、SE の行があれば SE の `cwd`、無ければそのリポジトリのパスの下の `docs/tasks/<task>.md`、無ければ `docs/tasks/????-<task>.md` に1つだけ合うファイルとし、そこから、「ステータス: 」と「利用者待ち: 」の行の値を読む。利用者待ちの値は、`[...](...)` のリンクを除き、「なし」なら空にする。どちらも無ければ空。
+  - 出力: `{"repos": [{"name", "path", "current", "pl": [<行>], "teams": [{"task", "status", "waiting", "se": <行 か null>, "members": [<PG・QA の行>]}], "others": [<行>]}], "others": [<行>]}`。<行> は `{"name", "role", "sessionId", "kind", "state"}`(`state` は `claude agents` の `status`、無ければ `state`)。
+  - `repos` に入れるのは、PL かチームの一員の行があるリポジトリだけ。ほかのリポジトリの行は、一番上の `others` に入れる(PL もチームも無いフォルダの会話で、一番上が埋まらないため)。`repos` は `current` のリポジトリを先に、ほかは `name` の順。`teams` は `task` の名前順。
   - `claude` が無いか失敗したら、`{"error": "<1行の理由>"}` を出して終了コード 0 で終える(一覧に理由を出すため)。
 - `extension.js`・`package.json`・`resources/team.svg`(PG): VS Code の拡張機能(id `agent-config.team-list`、表示名「チーム」)。TypeScript とビルドは使わず、JavaScript だけで書く(R15)。
-  - アクティビティバーに「チーム」を足し、ツリービューを1つ出す。ツリービューが見えている間だけ5秒ごとに(`TreeView.visible` と `onDidChangeVisibility`)、と見出しの更新ボタンで、拡張機能のフォルダの `team_list.py` を、`python`(無ければ `python3`)で、VS Code で開いた1つ目のフォルダを引数にして走らせ、出力でツリーを作り直す。フォルダを開いていなければ、「フォルダを開くと、チームが並びます」の1行だけを出す。
-  - 並び(`team-list.svg`): 先頭に `pl` の行。最後に、畳んだ「ほかの会話(<数>)」の下に `others` の行(0件なら出さない)。その間に次にタスクごとの見出し(開いた状態)、その下に SE の行と、畳んだ「PG・QA(<数>)」。SE の行の説明は、利用者待ちがあれば「利用者待ち」(ツールチップに利用者待ちの文)、無ければステータス。`error` なら、その1行だけを出す。
-  - 行を押すと、`vscode.env.openExternal` で `vscode://anthropic.claude-code/open?session=<sessionId>` を開く(R15-1)。`kind` が `background` の行のツールチップには「バックグラウンドで動いています。PL が止めるまで、会話の画面からは送れません」を出す(ADR 0197-1 の前提3)。
+  - アクティビティバーに「チーム」を足し、ツリービューを1つ出す。ツリービューが見えている間だけ5秒ごとに(`TreeView.visible` と `onDidChangeVisibility`)、と見出しの更新ボタンで、拡張機能のフォルダの `team_list.py` を、`python`(無ければ `python3`)で、VS Code で開いた1つ目のフォルダを引数にして(開いていなければ引数なしで)走らせ、出力でツリーを作り直す。
+  - 並び(`team-list.svg`。R15-2):
+    - 一番上は、`repos` ごとに1つ。PL が1つのリポジトリは PL の行で、PL が0か2つ以上のリポジトリは、リポジトリの `name` の見出し(押しても何も開かない)で、その下の先頭に PL の行を並べる。`current` のものは開いた状態、ほかは畳んだ状態で出す。
+    - その下に、タスクごとの SE の行(PG・QA があれば畳んだ状態で、開くと PG・QA の行が並ぶ)。SE の無いタスクは、タスク名の見出し(畳んだ状態)の下に PG・QA の行。最後に、そのリポジトリの `others` があれば、畳んだ「ほかの会話(<数>)」。
+    - 最後に、一番上の `others` があれば、畳んだ「ほかの会話(<数>)」。
+  - 行の説明は、PL の行が状態(`idle` は「待機中」、`busy` は「動作中」)で、そのリポジトリに利用者待ちのタスクがあれば「 · 利用者待ち <数>」を足す(PL を畳んでいても気づけるため)。SE の行が、利用者待ちがあれば「利用者待ち」(ツールチップに「利用者待ち: <文>」)、無ければチケットのステータス。ほかの行は説明を付けない。作り直しても、利用者が開閉した行と見出しは、そのままにする(`TreeItem.id` を、行は `sessionId`、見出しはリポジトリのパスとタスク名から作って保つ)。
+  - 行を押すと、`vscode.env.openExternal` で `vscode://anthropic.claude-code/open?session=<sessionId>` を開く(R15-1)。開閉は行の頭の ▸ でする。`kind` が `background` の行のツールチップには「バックグラウンドで動いています。PL が止めるまで、会話の画面からは送れません」を出す(ADR 0197-1 の前提3)。
 - `install_team_list.py`(PG): `package.json`・`extension.js`・`team_list.py`・`resources/` の中身の SHA-256 の先頭8桁を16進数として読んだ整数 `<n>` で、版を `1.0.<n>` に決め、Python の `zipfile` で `.vsix`(`extension.vsixmanifest`・`[Content_Types].xml`・`extension/` の下のファイル。`extension/package.json` の `version` はこの版に書き換える)を一時フォルダに作り、`code --list-extensions --show-versions` に `agent-config.team-list@1.0.<n>` が無いときだけ `code --install-extension <vsix> --force` で入れる。入れたら「チームの一覧の拡張機能を入れました」、入っていたら「チームの一覧の拡張機能は入っています」を1行出す。`code` が無ければ、その旨を1行出して終了コード 1。
 - 中身から版を決めるので、`claude/vscode-team-list/` の下を変えたら、次に PL が走らせたときに入れ直される。版を手で上げる規則は置かない。
-- `docs/specs/team_list.py.md`・`docs/specs/install_team_list.py.md`(PG): 上の振る舞いの仕様。
+- `docs/specs/team_list.py.md`(SE): 上の振る舞いの仕様。この設計のコミットで、並びの変更を書く。`docs/specs/install_team_list.py.md` は変えない。
 - `claude/skills/task-team-lead/vscode.md`(SE): 次の行を足す(R10・R15)。
-  「- PL は、VS Code の中で動くときの最初のターンで、`python <このファイルのあるフォルダ>/../../vscode-team-list/install_team_list.py` を走らせ、「入れました」と出たら、VS Code のウィンドウを読み直して左の「チーム」を開けば PL と各 SE が並ぶと、利用者に1行で伝える。(ADR 0200-1)」
-- `README.md`(SE): task-team の表に「VS Code の左に、PL と各 SE が並び、PG・QA を畳んだチームの一覧を出す | [vscode-team-list](claude/vscode-team-list/)」の行を足す。
+  「- PL は、VS Code の中で動くときの最初のターンで、`python <このファイルのあるフォルダ>/../../vscode-team-list/install_team_list.py` を走らせ、「入れました」と出たら、VS Code のウィンドウを読み直して左の「チーム」を開けば、リポジトリごとの PL の下に SE が並ぶと、利用者に1行で伝える。(ADR 0200-1・0200-2)」
+- `README.md`(SE): task-team の表に「VS Code の左に、リポジトリごとの PL の下に SE、SE の下に PG・QA を畳んだチームの一覧を出す | [vscode-team-list](claude/vscode-team-list/)」の行を足す。
 
 ### 手順
 
-1. SE が、vscode.md の行と README の行を書いてコミットする(R10・R15)。
-2. PG が、`team_list.py`・`install_team_list.py`・拡張機能の3つのファイル・仕様・テストを書き、small のテストと lint を通す(R10-1・R15-1)。
-3. 利用者と、VS Code で次を確かめる(R10-1・R15-1)。結果は「実装」の節に書く。
+1. SE が、vscode.md の行と README の行を書いてコミットする(R10・R15)。済み。並びの変更で、両方の行と仕様を直す(R15-2)。
+2. PG が、`team_list.py`・`install_team_list.py`・拡張機能の3つのファイル・仕様・テストを書き、small のテストと lint を通す(R10-1・R15-1)。済み。並びの変更で、`team_list.py`・`extension.js`・テストを作り直す(R15-2)。
+3. 利用者と、VS Code で次を確かめる(R10-1・R15-1・R15-2)。結果は「実装」の節に書く。
    - `install_team_list.py` で入れて、ウィンドウを読み直すと、左に「チーム」が出る。
-   - PL が2つのタスクのチームを始めると、「チーム」に PL と2つの SE が並び、PG・QA は畳まれていて、開くと並ぶ。
+   - 一番上に、agent-config の PL と、デスクトップアプリで動くほかのリポジトリ(LogiFee)の PL が並ぶ。agent-config の PL を開くと、2つのタスクの SE が並び、SE を開くと PG・QA が並ぶ。
    - SE の行を押すと、その SE の会話のタブが開く。worktree の中の SE でも、このウィンドウに開く。
+   - ほかのリポジトリの PL の行を押して、会話のタブが開くか(開いたフォルダの外の会話を、拡張機能が開けるかは調べていない)。開かなければ、どうするかを利用者に聞く。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| `tests/test_team_list.py`: 名前で pl・SE・PG・QA・others に分け、タスクごとにまとめる | small | R10-1 |
-| `tests/test_team_list.py`: `cwd` が引数のフォルダの外の行を捨てる(worktree の下は残す・大文字と小文字を区別しない) | small | R10-1 |
+| `tests/test_team_list.py`: 名前で PL・SE・PG・QA・others に分け、リポジトリとタスクの組ごとにまとめる | small | R10-1・R15-2 |
+| `tests/test_team_list.py`: worktree の `cwd` の行を本体のリポジトリにまとめる(大文字と小文字を区別しない)・PL もチームも無いリポジトリの行は一番上の `others` に入る・`current` のリポジトリが先に並ぶ | small | R15-2 |
 | `tests/test_team_list.py`: 同じ `sessionId` の2行は `interactive` の行を残す | small | R10-1 |
 | `tests/test_team_list.py`: `claude` が失敗したら `error` を出す | small | R10-1 |
-| `tests/medium_test_team_list.py`: SE の `cwd`、SE が無ければ引数のフォルダのチケットから、ステータスと利用者待ち(リンクを除く・「なし」は空)を読む | medium | R10-1 |
+| `tests/medium_test_team_list.py`: SE の `cwd`、SE が無ければリポジトリのパスのチケットから、ステータスと利用者待ち(リンクを除く・「なし」は空)を読む | medium | R10-1 |
+| 消す: `tests/test_team_list.py` の、`cwd` が引数のフォルダの外の行を捨てるテスト | - | - |
 | `tests/medium_test_install_team_list.py`: 作った `.vsix` に、マニフェスト(id と中身から決めた版)と `extension/` の下の4種のファイルが入り、中身を変えると版が変わる | medium | R15-1 |
 | `tests/test_install_team_list.py`: 同じ版が入っていれば `code --install-extension` を呼ばない | small | R15-1 |
 
