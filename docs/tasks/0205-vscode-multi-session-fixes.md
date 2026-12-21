@@ -5,10 +5,10 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: VS Code のウィンドウを読み直し、デスクトップアプリで PG の会話に一度話しかけてから、VS Code の同じ会話で「テストを終える(2回目)」と話し、10 秒待ってデスクトップアプリで同じ会話を開いて、VS Code で話した所が出るかを見る操作(手順6-2)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
-- [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
+- [/] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
 
 ## ゴール
 
@@ -144,6 +144,10 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - 手順3(4回目): 利用者が、PG のタブを閉じて開き直し、「Open here anyway」を押した後の下のバーが Bypass と High だと答えた(R2・R3-1)。
 - 手順5: 利用者が、デスクトップアプリで「今のテストは届いた?」と話した後、VS Code のチームの一覧から会話を開くと、その発言と PG の返事が VS Code の画面に出た(スクリーンショットで確かめた)(R1-1)。
 - 手順6: 利用者が VS Code の会話で「テストを終える」と話した後、デスクトップアプリで同じ PG の会話を開いたが、デスクトップアプリには「今のテストは届いた?」と PG の返事(11:34)までしか出ず、VS Code で話した「テストを終える」と返事は出なかった(R1-2 を満たさない)。デスクトップアプリで開き直したのか、デスクトップアプリで話してから出るのかは確かめていない。手順6の失敗なので、直さずに「設計への問い」に書き、SE に通知した。
+
+- 手順6: `claude/vscode-team-list/release_desktop_process.py` を作り(仕様 `docs/specs/release_desktop_process.py.md` のとおり。`team_list.py` の `fetch_agents`・`projects_dir`・`run_claude`、`desktop_sessions.py` の `run_command`・`UTF8_OUTPUT`・`SHAPE_ERRORS`、`emit_json.py` の `emit` を使った)、`extension.js` の `refresh` の先頭で動かし(前の実行が終わるまで次を動かさない・失敗しても一覧を止めない)、`install_team_list.py` の入れるファイルに足した。仕様 `docs/specs/install_team_list.py.md` の入れるファイルの行と、`tests/medium_test_install_team_list.py` の期待の一覧も直した。
+- 手順6のテスト: `tests/test_release_desktop_process.py`(small)に、テスト一覧の7件を書いた。`python -m unittest discover -s tests -p "*test_*.py"` は334件すべて成功、`python scripts/lint.py` は問題なし。実機で `claude agents --json` とプロセスの一覧を読み、親のプロセスの判別と記録の最後の行(entrypoint・時刻)を読めることを、止めずに確かめた(その時点で止める対象は無し)。`python claude/vscode-team-list/install_team_list.py` で入れ直した。
+- 手順6-2: 利用者の操作待ち(VS Code のウィンドウの読み直しも頼む)。
 
 ## レビュー
 
