@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: VS Code のウィンドウを読み直し、VS Code で PG の会話に「テストを終える(4回目)」と話し、返事の後に、デスクトップアプリで同じ会話に話しかけて、返事の上に VS Code で話した所が出るかを見る操作(手順6-2)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [/] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -149,6 +149,9 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 
 - 手順6(やり直し): SE の答えのとおり、`release_desktop_process.py` の `choose_pids` で、子のプロセスから `conhost.exe` を除いた。`tests/test_release_desktop_process.py` に「子のプロセスが `conhost.exe` だけなら、選ぶ」を足した。全テスト成功・lint 問題なしで、`install_team_list.py` で入れ直した。実機の行で `choose_pids` を動かしても、記録の最後をデスクトップアプリが書いているので、今は止める対象が無い(止めずに確かめた)。
 - 手順6-2(やり直し): 利用者がデスクトップアプリで「あ」と話し(12:24:38 に返事)、VS Code で「テストを終える(3回目)」と話した(12:24:55)。12:25:13 の `claude agents --json` では、この会話の行は VS Code 側の1つだけで、デスクトップアプリ側のプロセスは無かった。その後デスクトップアプリで同じ会話を開くと、VS Code で話した「テストを終える(3回目)」とその返事は出なかった(利用者の画面で確かめた。R1-2 を満たさない)。直さずに「設計への問い」に書き、SE に通知した。
+
+- 手順6(ADR 0205-6): `claude/vscode-team-list/release_desktop_process.py` と `tests/test_release_desktop_process.py` を消し(`git rm`)、`extension.js` の `release_desktop_process.py` を動かす所(`releaseScript`・`releaseDesktop`・`refresh` の中の呼び出し)、`install_team_list.py` の `SOURCES`、`tests/medium_test_install_team_list.py` の期待から、`release_desktop_process.py` を除いた。全テスト327件成功・lint 問題なしで、`python claude/vscode-team-list/install_team_list.py` で入れ直した。設計のテスト一覧の2行目「同じ sessionId に VS Code 側の行が無ければ、選ばない」は、消したスクリプトのテストなので、作っていない。
+- 手順6-2: 利用者の操作待ち(VS Code のウィンドウの読み直しも頼む)。
 
 ## レビュー
 
