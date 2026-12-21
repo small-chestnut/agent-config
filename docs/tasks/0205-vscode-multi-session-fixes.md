@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 開いている PG のタブを閉じ、開き直して、「Open here anyway」を押した後の下のバーが Bypass と High かを見る操作(手順3の4回目)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
+- 利用者待ち: デスクトップアプリで PG の会話に「今のテストは届いた?」と話し、返事の後に VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が出るかを見る操作(手順5)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -125,8 +125,8 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - 手順3(2回目): 利用者が VS Code で PG の会話を開き、effort が High と出たと答えた(R3-1)。権限モードは Bypass permissions。
 - 手順4: 利用者が VS Code の PG の会話で頼み、PG が SE に `SendMessage` で送った。「held by the receiving session」は出ず、SE が受け取って返した(from-mode は bypass)(R2-1)。
 - 手順2(やり直し2): SE が reo-config に `modelSettings`(claude-opus-5-5・claude-sonnet-5-5 の effortLevel high)を足した。PG は `~/.claude/settings.json` の36〜44行目にあることを確かめた。
-- 手順3(4回目): 利用者の操作待ち。
-- 手順5: 手順3が通るまで進めない。
+- 手順3(4回目): 利用者が、PG のタブを閉じて開き直し、「Open here anyway」を押した後の下のバーが Bypass と High だと答えた(R2・R3-1)。
+- 手順5: 利用者の操作待ち。
 
 ## レビュー
 
