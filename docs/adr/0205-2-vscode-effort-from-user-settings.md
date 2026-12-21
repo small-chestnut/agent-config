@@ -23,4 +23,4 @@ VS Code でチームの会話を開いても high で動くよう、Claude Code 
 ## 理由
 
 1. 前提1から、VS Code で開いた会話の effort を決めるのは `effortLevel` だけ。
-2. `effortLevel` はターミナルの Claude Code にも効くが、task-team の役割を high で動かす決め(前提3)と合い、会話の画面で変えれば利用者がいつでも戻せる。
+2. `effortLevel` は、チームの一覧で開くチームの外の会話とターミナルの Claude Code にも効き、medium で始めた会話も high で動くが、task-team の役割を high で動かす決め(前提3)と合い、会話の画面で変えれば利用者がいつでも戻せる。
