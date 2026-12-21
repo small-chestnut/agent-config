@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: デスクトップアプリでは、開いただけでは VS Code で話した所が出ず、話しかけると出る形でよいか [0205-vscode-multi-session-fixes SE](#local_52be1af2-9421-4feb-b193-a7542b6bc97d)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -50,7 +50,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 
 ### 決まっていない問い
 
-1. R1-2: デスクトップアプリは、会話を開いただけでは VS Code で話した所を出さず(手順6)、利用者が話しかけると、VS Code が書いた最後の行から続け、その所も画面に出す(調べて分かったこと8・最初のスクリーンショット)。デスクトップアプリの作りで、この PC から変える手段は無い。この形でよいかを利用者に聞いている。
+1. (決めた)R1-2: デスクトップアプリは、会話を開いただけでは VS Code で話した所を出さず(手順6)、利用者が話しかけると、VS Code が書いた最後の行から続け、その所も画面に出す(調べて分かったこと8・最初のスクリーンショット)。デスクトップアプリの作りで、この PC から変える手段は無い。利用者は「開いただけで出したい」と言い、デスクトップアプリ側のプロセスを止めて試すと、開いただけで出た。ADR 0205-5 で設計した。
 
 
 ## 設計
@@ -58,6 +58,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 ### ADR
 
 - 0205-1 チームの会話は、デスクトップアプリでも VS Code でも、同じ権限モードで動かす(R2)
+- 0205-5 VS Code で話した会話は、チームの一覧の拡張機能が、デスクトップアプリ側の待っているプロセスを止めて、デスクトップアプリに記録から読み直させる(R1-2。0205-3 の一部を置き換える)
 - 0205-4 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `modelSettings` で、task-team の役割のモデルごとに high にして保つ(R3。0205-2 を置き換える)
 - 0205-3 もう片方のアプリで進んだ会話を VS Code に出すのは、VS Code の Claude の拡張機能の読み直しに任せる(R1)
 
@@ -71,7 +72,9 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 - この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
   - Claude Code のユーザーの設定に `"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "high"}}`(一番上の `"effortLevel": "high"` は残す)。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-4)
-- チームの一覧の拡張機能(`claude/vscode-team-list/`)は変えない。(R1・ADR 0205-3)
+- `claude/vscode-team-list/release_desktop_process.py`(新しく作る。PG): 仕様 `docs/specs/release_desktop_process.py.md` のとおり。`claude agents --json` の読み方は `team_list.py` の今の読み方を、記録のフォルダは `team_list.py` の `projects_dir`(326 行目あたりの `read_updated` と同じ探し方)を、親のプロセスの読み方は `desktop_sessions.py` の `WINDOWS_COMMAND`・`POSIX_COMMAND`・`run_command`(19〜60 行目)を使い、同じ処理を写さない。止めるのは Windows では `taskkill /PID <pid> /F` ではなく `Stop-Process` か `os.kill`。止める行を選ぶ所は、外から読む物を引数で受ける関数にし、small のテストで確かめる。(R1-2・ADR 0205-5)
+- `claude/vscode-team-list/extension.js`: 一覧を読み直すたび(`activate` の中の、`REFRESH_MS`・`BACKGROUND_REFRESH_MS` ごとの読み直し)に、`runScript` で `release_desktop_process.py` を動かす。結果は使わず、失敗しても一覧を止めない。(R1-2・ADR 0205-5)
+- `claude/vscode-team-list/install_team_list.py` が VSIX に入れるファイルに、`release_desktop_process.py` が入ること(入れるファイルの選び方が名前の一覧なら足す)。(R1-2)
 
 ### 手順
 
@@ -82,15 +85,21 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 3. 利用者に、VS Code のウィンドウを読み直し、チームの一覧で、このチームの PG の会話を押して VS Code の会話の画面に開き(「Open here anyway」が出たら押す)、下のバーが Bypass と High になっているかを見てもらう。権限モードが Bypass でなければ、その会話は前に開いたときのモードを覚えているので、会話の画面の下のバーで Bypass に切り替えてもらう。effort が High でなければ、`effortLevel` が効いていないので、直さずに SE に「設計への問い」で返す。(R2・R3-1)
 4. 利用者に、その VS Code の会話で「SE に『R2 のテスト』と送って」と話してもらい、PG がこのチームの SE に `SendMessage` で送る。結果に「held by the receiving session」が出ないこと、SE が受け取ったことを確かめる(SE は受け取ったら PG に返す)。(R2-1)
 5. 利用者に、デスクトップアプリで同じ PG の会話に「今のテストは届いた?」と話してもらい、返事の後に、VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が VS Code に出るかを見てもらう。出なければ、直さずに SE に「設計への問い」で返す。(R1-1)
-6. 続けて、VS Code の会話で「テストを終える」と話してもらい、返事の後に、デスクトップアプリで同じ会話を開いて、VS Code で話した所が出るかを見てもらう。(R1-2)
+6. `release_desktop_process.py` と extension.js を実装し、`python claude/vscode-team-list/install_team_list.py` で入れ直して、利用者に VS Code のウィンドウを読み直してもらう。
+6-2. 利用者に、デスクトップアプリで PG の会話に一度話しかけてもらい(デスクトップアプリ側のプロセスが動き出す)、続けて VS Code の同じ会話で「テストを終える(2回目)」と話してもらう。返事の後 10 秒待って、デスクトップアプリで同じ会話を開き、VS Code で話した所が出るかを見てもらう。続けて、デスクトップアプリでその会話に話しかけて返事が来るかも見てもらう。(R1-2)
 7. 利用者に、今2つのプロセスで動いている会話(LogiFee の PL・3652 SE・3649 SE・company-sites SE など、`claude agents --json` で同じ sessionId が2行ある会話)は、VS Code の会話の画面で一度 Bypass に切り替えるか、VS Code のタブを閉じれば、以後は保留が起きないことを1行で伝える。
 
 ### テスト一覧
 
-自動のテストは作らず、消さない。設定と規則の文の変更で、コードを変えないため。確かめは手順3〜6で利用者とする。
+設定と規則の文の確かめは、手順3〜6で利用者とする。
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| 記録の最後を VS Code が書き、デスクトップアプリ側が idle なら、デスクトップアプリ側の pid だけを選ぶ | small | R1-2 |
+| 記録の最後をデスクトップアプリが書いていれば、何も選ばない | small | R1-2 |
+| デスクトップアプリ側が busy なら、選ばない | small | R1-2 |
+| 同じ sessionId に VS Code 側の行が無ければ、選ばない | small | R1-2 |
+| 読めないときは、何も止めずに `[]` を出す | small | R1-2 |
 
 ### サブタスクの前提
 
