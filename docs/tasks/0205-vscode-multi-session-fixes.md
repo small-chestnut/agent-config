@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code の Claude の権限の設定を、利用者が自分で書き足す形でよいか [0205-vscode-multi-session-fixes SE](#local_52be1af2-9421-4feb-b193-a7542b6bc97d)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [ ] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -109,5 +109,5 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - [x] R3 は「始めたときの effort のまま」だが、設計は VS Code で開く全部の会話を `effortLevel` の high で動かす。チームの一覧はチームの外の会話も開けるので、medium で始めた会話も high になる。
 - [x] 子セッションを bypass で始める条件が `claudeCode.initialPermissionMode` だけで、調べて分かったこと9では `claudeCode.allowDangerouslySkipPermissions` が true でなければ VS Code はバイパスを使わない。片方だけの PC では、PL と子の権限モードの区分がずれて保留が起きる。
 - [x] 最初のターンに足す行の「`effortLevel` と `claudeCode.initialPermissionMode` が揃っていなければ」は、何の値と揃うのか(high・bypass か、デスクトップアプリのチームのモードか)が二通りに読める。
-- [ ] 手順1で PG が Claude の拡張機能の権限設定(`allowDangerouslySkipPermissions`・bypass)を書き足す。全体の CLAUDE.md の安全の原則に関わり、Claude Code の組み込みの規則で PG が断る見込みが高く、利用者の許可を PG に届ける手順も無い。(安全の原則に関わるので、修正は頼まず通知する)
+- [x] 手順1で PG が Claude の拡張機能の権限設定(`allowDangerouslySkipPermissions`・bypass)を書き足す。全体の CLAUDE.md の安全の原則に関わり、Claude Code の組み込みの規則で PG が断る見込みが高く、利用者の許可を PG に届ける手順も無い。(安全の原則に関わるので、修正は頼まず通知する)
 - [x] 手順5は開いたままの会話の入力欄を押して確かめるが、受け入れ条件 R1-1 は「チームの一覧でその会話を押すと」出ること。調べて分かったこと10では、表示したときと入力欄を押したときで読み直す条件が違う。
