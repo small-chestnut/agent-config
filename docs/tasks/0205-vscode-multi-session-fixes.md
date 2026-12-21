@@ -60,9 +60,9 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
   - 最初のターンの行の後に、次の行を足す。(R2・R3・ADR 0205-1・0205-2)
     「- PL は、VS Code の中で動くときの最初のターンで、Claude Code のユーザーの設定の `effortLevel` が high でなければ、VS Code で開いたチームの会話が high で動かないことを、VS Code のユーザーの設定で `claudeCode.allowDangerouslySkipPermissions` が true で `claudeCode.initialPermissionMode` が `bypassPermissions` でなければ、デスクトップアプリでバイパスで動くチームの会話を VS Code で開くと、役割の間のメッセージが保留されることを、利用者に1行で伝える。(ADR 0205-1・0205-2)」
 - `docs/specs/notify_user_in_vscode.py.md` の「バックグラウンドのセッション(`cli`)でも」の行の「`--permission-mode auto` で始める」を、「`--permission-mode auto` か `bypassPermissions` で始める」にする(SE が設計のコミットで直す)。(R2)
-- この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は PG が書く)
+- この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
-  - Claude Code のユーザーの設定 `C:/Users/Reo/.claude/settings.json` に、`"effortLevel": "high"`。(R3・ADR 0205-2)
+  - Claude Code のユーザーの設定に `"effortLevel": "high"`。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-2)
 - チームの一覧の拡張機能(`claude/vscode-team-list/`)は変えない。(R1・ADR 0205-3)
 
 ### 手順
@@ -70,7 +70,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 PG が、上から順にする。設定のファイルは、ほかのキーを変えずに、JSON として読めるまま書き足す。
 
 1. 利用者に、VS Code のユーザーの設定に `"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"` を書き足してもらう。Claude の権限の設定を緩めるのは、Claude が利用者に頼まれてもしない操作なので、PG は書かない。(R2)
-2. Claude Code のユーザーの設定に、`effortLevel` を書き足す。(R3)
+2. reo-config のタスクで `user-settings.json` に `"effortLevel": "high"` が入り、この PC のプラグインが更新されて、新しく始めたセッションの後も `~/.claude/settings.json` に `"effortLevel": "high"` が残っていることを確かめる。PG は、`~/.claude/settings.json` にも reo-config にも書かない。(R3)
 3. 利用者に、VS Code のウィンドウを読み直し、チームの一覧で、このチームの PG の会話を押して VS Code の会話の画面に開き(「Open here anyway」が出たら押す)、下のバーが Bypass と High になっているかを見てもらう。権限モードが Bypass でなければ、その会話は前に開いたときのモードを覚えているので、会話の画面の下のバーで Bypass に切り替えてもらう。effort が High でなければ、`effortLevel` が効いていないので、直さずに SE に「設計への問い」で返す。(R2・R3-1)
 4. 利用者に、その VS Code の会話で「SE に『R2 のテスト』と送って」と話してもらい、PG がこのチームの SE に `SendMessage` で送る。結果に「held by the receiving session」が出ないこと、SE が受け取ったことを確かめる(SE は受け取ったら PG に返す)。(R2-1)
 5. 利用者に、デスクトップアプリで同じ PG の会話に「今のテストは届いた?」と話してもらい、返事の後に、VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が VS Code に出るかを見てもらう。出なければ、直さずに SE に「設計への問い」で返す。(R1-1)
@@ -99,11 +99,13 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 9. VS Code の拡張機能は、会話を開くとき、その会話に覚えた権限モード(VS Code の globalStorage の `session-permission-modes`。30日で捨てる)があればそれを、無ければ `claudeCode.initialPermissionMode` を使い、バイパスは `claudeCode.allowDangerouslySkipPermissions` が true のときだけ使う。effort は CLI に渡さず、会話の画面で変えると Claude Code のユーザーの設定 `effortLevel` に書く。
 10. VS Code の拡張機能は、会話を表示したとき・入力欄を押したとき・入力欄に打ったときに、ほかのプロセスが記録に書き足していて、自分のプロセスが動いていなければ、自分のプロセスを止めて記録から読み直す。表示したときは、ほかのプロセスが動いている間は読み直さない。
 11. デスクトップアプリの会話に届くほかのセッションからのメッセージは、デスクトップアプリのプロセスにだけ届く。3652 SE の会話の記録では、届いたメッセージ5通は全部デスクトップアプリの行で、VS Code の行には、自分が送ったメッセージの保留の知らせ3通だけがあった。
-12. VS Code で始めるチーム(PL の `vscode.md`)は、子セッションを `--effort high --permission-mode auto` で始めるので、VS Code の Auto と権限モードの区分が合う。
+12. この PC では、プラグイン reo-config の SessionStart のフック `apply_owner_settings.py` が、セッションを始めるたびに、`~/.claude/settings.json` を、プラグインの中の `user-settings.json` の中身で丸ごと書き直す(reo-config の ADR 0195-3)。2026-12-21 に `~/.claude/settings.json` に `effortLevel` を足して `claude -p` を始めると、足す前の中身に戻った。
+13. VS Code で始めるチーム(PL の `vscode.md`)は、子セッションを `--effort high --permission-mode auto` で始めるので、VS Code の Auto と権限モードの区分が合う。
 
 ### 設計への問い
 
 - 手順3で、`effortLevel` が効いていなかった。利用者が VS Code でこの PG の会話を開くと、下のバーは Bypass permissions と Sonnet 5.5 Medium だった(権限モードは設計どおり。effort が medium)。手順2で `~/.claude/settings.json` に書いた `"effortLevel": "high"` は、書いた直後の確認(10:2x)では残っていたが、利用者が会話を開いた後の 10:24:10 に、ファイルごと書き換えられて消えていた(ほかの9個のキーは残っている)。VS Code の拡張機能が会話を開くとき、会話に覚えた effort か既定の medium で `effortLevel` を上書きして消す可能性があるが、原因は確かめていない。手順3の指示どおり、直さずに問う。ADR 0205-2 の「`effortLevel` を high にして保つ」では R3-1 を満たせない。
+  - SE の答え: 消したのは、reo-config のフックで、セッションを始めるたびに `~/.claude/settings.json` をプラグインの `user-settings.json` で書き直す(調べて分かったこと12)。`effortLevel` は reo-config の `user-settings.json` に足すよう、置くファイルと手順2を直した。reo-config のタスクは PL に頼む。それが済むまで、手順3からは待つ。
 
 ## 実装
 
