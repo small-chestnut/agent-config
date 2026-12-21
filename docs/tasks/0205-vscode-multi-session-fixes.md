@@ -1,12 +1,14 @@
 # 0205-vscode-multi-session-fixes VS Code でマルチセッションがうまく動かない所を直す
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: チームの会話の権限モードを、Auto とバイパスのどちらに揃えるか [0205-vscode-multi-session-fixes SE](#local_52be1af2-9421-4feb-b193-a7542b6bc97d)
-- [/] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
+- 利用者待ち: なし
+- [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
+- [ ] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
+- [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
 
 ## ゴール
 
@@ -26,9 +28,9 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 
 ### R2 役割の間のメッセージが、保留されずに届く
 
-- 要件: VS Code の会話の画面で話しているセッションが送ったメッセージが、相手のセッションで保留されずに届く。
-- 決定者: Claude
-- なぜ: 利用者が「PLとSE/PG/QAで通信がうまくできてないように見える」と言った。
+- 要件: チームの会話は、デスクトップアプリでも VS Code でもバイパスで動かし、VS Code の会話の画面で話しているセッションが送ったメッセージが、相手のセッションで保留されずに届く。
+- 決定者: 利用者
+- なぜ: 利用者が「PLとSE/PG/QAで通信がうまくできてないように見える」と言い、権限モードを「バイパスに揃える」と言った。
 - 受け入れ条件 R2-1: VS Code で話しているセッションから、同じチームのセッションに `SendMessage` で送ると、「held by the receiving session」が出ない。
 
 ### R3 VS Code で開いても effort が変わらない
@@ -42,9 +44,46 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 
 ### 決まっていない問い
 
-1. チームの会話の権限モードを、デスクトップアプリと VS Code で、Auto とバイパスのどちらに揃えるか(利用者に聞いている)。
 
 ## 設計
+
+### ADR
+
+- 0205-1 チームの会話は、デスクトップアプリでも VS Code でも、同じ権限モードで動かす(R2)
+- 0205-2 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `effortLevel` を high にして保つ(R3)
+- 0205-3 もう片方のアプリで進んだ会話を VS Code に出すのは、VS Code の Claude の拡張機能の読み直しに任せる(R1)
+
+### 置くファイルと名前・データ
+
+- `claude/skills/task-team-lead/vscode.md`(規則の文。SE が書く)
+  - 子セッションを始める行の `--permission-mode auto` を、VS Code のユーザーの設定の `claudeCode.initialPermissionMode` が `bypassPermissions` なら `bypassPermissions`、ほかは `auto` にする。(R2・ADR 0205-1)
+  - 最初のターンの行の後に、`effortLevel` と `claudeCode.initialPermissionMode` が揃っていなければ利用者に伝える行を足す。(R2・R3・ADR 0205-1・0205-2)
+- `docs/specs/notify_user_in_vscode.py.md` の「バックグラウンドのセッション(`cli`)でも」の行の「`--permission-mode auto` で始める」を、「`--permission-mode auto` か `bypassPermissions` で始める」にする(SE が設計のコミットで直す)。(R2)
+- この PC の設定(コードの外。PG が手順1・2で書く)
+  - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
+  - Claude Code のユーザーの設定 `C:/Users/Reo/.claude/settings.json` に、`"effortLevel": "high"`。(R3・ADR 0205-2)
+- チームの一覧の拡張機能(`claude/vscode-team-list/`)は変えない。(R1・ADR 0205-3)
+
+### 手順
+
+PG が、上から順にする。設定のファイルは、ほかのキーを変えずに、JSON として読めるまま書き足す。
+
+1. VS Code のユーザーの設定に、`claudeCode.allowDangerouslySkipPermissions` と `claudeCode.initialPermissionMode` を書き足す。(R2)
+2. Claude Code のユーザーの設定に、`effortLevel` を書き足す。(R3)
+3. 利用者に、VS Code のウィンドウを読み直し、チームの一覧で、このチームの PG の会話を押して VS Code の会話の画面に開き(「Open here anyway」が出たら押す)、下のバーが Bypass と High になっているかを見てもらう。権限モードが Bypass でなければ、その会話は前に開いたときのモードを覚えているので、会話の画面の下のバーで Bypass に切り替えてもらう。effort が High でなければ、`effortLevel` が効いていないので、直さずに SE に「設計への問い」で返す。(R2・R3-1)
+4. 利用者に、その VS Code の会話で「SE に『R2 のテスト』と送って」と話してもらい、PG がこのチームの SE に `SendMessage` で送る。結果に「held by the receiving session」が出ないこと、SE が受け取ったことを確かめる(SE は受け取ったら PG に返す)。(R2-1)
+5. 利用者に、デスクトップアプリで同じ PG の会話に「今のテストは届いた?」と話してもらい、返事の後に、VS Code の同じ会話の入力欄を押して、デスクトップアプリで話した所が VS Code に出るかを見てもらう。出なければ、直さずに SE に「設計への問い」で返す。(R1-1)
+6. 続けて、VS Code の会話で「テストを終える」と話してもらい、返事の後に、デスクトップアプリで同じ会話を開いて、VS Code で話した所が出るかを見てもらう。(R1-2)
+7. 利用者に、今2つのプロセスで動いている会話(LogiFee の PL・3652 SE・3649 SE・company-sites SE など、`claude agents --json` で同じ sessionId が2行ある会話)は、VS Code の会話の画面で一度 Bypass に切り替えるか、VS Code のタブを閉じれば、以後は保留が起きないことを1行で伝える。
+
+### テスト一覧
+
+自動のテストは作らず、消さない。設定と規則の文の変更で、コードを変えないため。確かめは手順3〜6で利用者とする。
+
+| テスト名 | テストサイズ | 受け入れ条件 |
+|---|---|---|
+
+### サブタスクの前提
 
 ### 調べて分かったこと
 
@@ -56,7 +95,9 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 6. デスクトップアプリは、会話ごとの effort と権限モードを、保存ファイル(`claude-code-sessions/<アカウント>/<組織>/local_<id>.json` の `effort`・`permissionMode`)に持つ。`vscode://anthropic.claude-code/open` が受け取るのは `session`・`prompt`・`windowId` だけで、effort と権限モードは渡せない。VS Code の拡張機能は、effort を Claude Code のユーザーの設定 `effortLevel` に保存し、この PC の `~/.claude/settings.json` には `effortLevel` が無い。
 7. VS Code の拡張機能は、この PC のほかのプロセスが動かしている会話に、Remote Control でつなぐことを断る(「That session is open in another Claude process on this computer」)。1つのプロセスを2つのアプリから操る公式の手段は無い。
 8. デスクトップアプリは、VS Code が書き足した後に利用者が話すと、VS Code が書いた最後の行から続けた(4の記録で、デスクトップアプリの次の行の親が VS Code の行)。VS Code は、開いた後に記録に書き足されても、会話の画面を読み直さない。
-9. VS Code で始めるチーム(PL の `vscode.md`)は、子セッションを `--effort high --permission-mode auto` で始めるので、VS Code の Auto と権限モードの区分が合う。
+9. VS Code の拡張機能は、会話を開くとき、その会話に覚えた権限モード(VS Code の globalStorage の `session-permission-modes`。30日で捨てる)があればそれを、無ければ `claudeCode.initialPermissionMode` を使い、バイパスは `claudeCode.allowDangerouslySkipPermissions` が true のときだけ使う。effort は CLI に渡さず、会話の画面で変えると Claude Code のユーザーの設定 `effortLevel` に書く。
+10. VS Code の拡張機能は、会話を表示したとき・入力欄を押したとき・入力欄に打ったときに、ほかのプロセスが記録に書き足していて、自分のプロセスが動いていなければ、自分のプロセスを止めて記録から読み直す。表示したときは、ほかのプロセスが動いている間は読み直さない。
+11. VS Code で始めるチーム(PL の `vscode.md`)は、子セッションを `--effort high --permission-mode auto` で始めるので、VS Code の Auto と権限モードの区分が合う。
 
 ## 実装
 
