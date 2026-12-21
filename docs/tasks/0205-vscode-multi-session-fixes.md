@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: デスクトップアプリで PG の会話に「今のテストは届いた?」と話し、返事の後に VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が出るかを見る操作(手順5)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -107,6 +107,8 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - 手順3で、`effortLevel` が効いていなかった。利用者が VS Code でこの PG の会話を開くと、下のバーは Bypass permissions と Sonnet 5.5 Medium だった(権限モードは設計どおり。effort が medium)。手順2で `~/.claude/settings.json` に書いた `"effortLevel": "high"` は、書いた直後の確認(10:2x)では残っていたが、利用者が会話を開いた後の 10:24:10 に、ファイルごと書き換えられて消えていた(ほかの9個のキーは残っている)。VS Code の拡張機能が会話を開くとき、会話に覚えた effort か既定の medium で `effortLevel` を上書きして消す可能性があるが、原因は確かめていない。手順3の指示どおり、直さずに問う。ADR 0205-2 の「`effortLevel` を high にして保つ」では R3-1 を満たせない。
   - SE の答え: 消したのは、reo-config のフックで、セッションを始めるたびに `~/.claude/settings.json` をプラグインの `user-settings.json` で書き直す(調べて分かったこと12)。`effortLevel` は reo-config の `user-settings.json` に足すよう、置くファイルと手順2を直した。reo-config のタスクは PL に頼む。それが済むまで、手順3からは待つ。
 
+- 手順3(3回目): `effortLevel` が high のままでも、VS Code の会話の下のバーの effort が high と medium の間で変わる。`~/.claude/settings.json` の `effortLevel` は 10:35:58 から high で、11:12 に読んでも変わっていない(ファイルが消されたのではない)。利用者が一度「effort は high になっていた」と答えた後、VS Code のウィンドウを読み直しても、この PG の会話の下のバーは Sonnet 5.5 Medium と出る(10:54 のスクリーンショット)。利用者は「reload してもダメ。high になったり medium になったりする」と言った。ADR 0205-2 の「`effortLevel` を high にして保つ」では、R3-1 が安定して満たされない。何が medium にするかは確かめていない(拡張機能の会話ごとの覚え・会話の画面を開いた順など、まだ事実が無い)。手順3の指示どおり、直さずに問う。
+
 ## 実装
 
 - 手順2: Claude Code のユーザーの設定(`C:/Users/Reo/.claude/settings.json`)に `"effortLevel": "high"` を足した。JSON として読めること・ほかの9個のキーが残ることを確かめた。
@@ -115,7 +117,7 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - 手順2(やり直し): SE が reo-config 側で `effortLevel` を足した。PG は `~/.claude/settings.json` に `"effortLevel": "high"` があることを読んで確かめた。
 - 手順3(2回目): 利用者が VS Code で PG の会話を開き、effort が High と出たと答えた(R3-1)。権限モードは Bypass permissions。
 - 手順4: 利用者が VS Code の PG の会話で頼み、PG が SE に `SendMessage` で送った。「held by the receiving session」は出ず、SE が受け取って返した(from-mode は bypass)(R2-1)。
-- 手順5: 利用者の操作待ち。
+- 手順5: 手順3の問いの答えを待つ間は、進めない。
 
 ## レビュー
 
