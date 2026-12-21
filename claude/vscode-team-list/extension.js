@@ -687,6 +687,7 @@ async function resumePending(context) {
 
 function activate(context) {
   const script = path.join(context.extensionPath, "team_list.py");
+  const releaseScript = path.join(context.extensionPath, "release_desktop_process.py");
   const tree = new TeamTree(vscode.Uri.joinPath(context.extensionUri, "resources", "blank.svg"));
   const dots = new Dots();
   const changed = new ChangedTree(path.join(context.extensionPath, "changed_files.py"), () => follower.name);
@@ -718,7 +719,15 @@ function activate(context) {
       view.reveal(item, { select: true, focus: false }).then(undefined, () => { revealed = null; });
     }
   };
+  // VS Code で話した会話の、デスクトップアプリ側の待っているプロセスを止める。結果は使わず、失敗しても一覧を止めない。前の実行が終わるまで次を動かさない。(ADR 0205-5)
+  let releasing = false;
+  const releaseDesktop = () => {
+    if (releasing) return;
+    releasing = true;
+    runScript(releaseScript, []).then(undefined, () => undefined).finally(() => { releasing = false; });
+  };
   const refresh = async () => {
+    releaseDesktop();
     const data = await tree.refresh(script);
     if (!data) return;
     if (data.tabs) follower.setTabs(data.tabs);
