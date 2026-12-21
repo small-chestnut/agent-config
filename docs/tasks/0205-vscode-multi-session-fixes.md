@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: VS Code のウィンドウを読み直し、デスクトップアプリで PG の会話に一度話しかけてから、VS Code の同じ会話で「テストを終える(2回目)」と話し、10 秒待ってデスクトップアプリで同じ会話を開いて、VS Code で話した所が出るかを見る操作(手順6-2)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
+- 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [/] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -132,6 +132,8 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 
 - 手順6で、VS Code で話した所がデスクトップアプリに出なかった(R1-2)。VS Code で「テストを終える」と話して返事が出た後に、デスクトップアプリで同じ PG の会話を開くと、会話の末尾は VS Code に切り替える前にデスクトップアプリで話した「今のテストは届いた?」と返事で止まり、VS Code で話した所は出ない。調べて分かったこと8は、デスクトップアプリが「VS Code が書き足した後に利用者が話すと」続けるとだけ言い、開いたときに VS Code の書き足しが出るかの事実が無い。ADR 0205-3 は R1 を VS Code の読み直しに任せるが、デスクトップアプリ側の読み直しは決めていない。
 
+- 手順6-2で、デスクトップアプリ側のプロセスが止まらなかった。`claude agents --json` とプロセスの一覧を 2026-12-21 12:19 に読むと、デスクトップアプリ側の idle の claude.exe 全部(20個)に、子のプロセスの `conhost.exe`(Windows のコンソールのウィンドウを持つプロセス)があった。仕様 `release_desktop_process.py.md` の「子のプロセスを持たない」は、`conhost.exe` を数えるので、Windows では、どのプロセスにも当たらず、何も止めない(`choose_pids` を実機の行で動かして `[]` だった)。バックグラウンドのシェルや Monitor を動かしているプロセスの子は、`bash.exe`・`claude.exe` など(この PC の idle のうち、`bash.exe` を持つのは LogiFee PL、`claude.exe` を持つのは nnm-no-data-loss PG と 3652 SE)。ADR 0205-5 の理由4は、子のプロセスを持つものを止めないとするが、`conhost.exe` だけの子は、バックグラウンドの作業ではない。仕様の「子のプロセス」から `conhost.exe` を除くか、ほかの条件にするかは、設計の決めること。手順6-2・6-3 は進めていない。
+
 ## 実装
 
 - 手順2: Claude Code のユーザーの設定(`C:/Users/Reo/.claude/settings.json`)に `"effortLevel": "high"` を足した。JSON として読めること・ほかの9個のキーが残ることを確かめた。
@@ -147,7 +149,7 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 
 - 手順6: `claude/vscode-team-list/release_desktop_process.py` を作り(仕様 `docs/specs/release_desktop_process.py.md` のとおり。`team_list.py` の `fetch_agents`・`projects_dir`・`run_claude`、`desktop_sessions.py` の `run_command`・`UTF8_OUTPUT`・`SHAPE_ERRORS`、`emit_json.py` の `emit` を使った)、`extension.js` の `refresh` の先頭で動かし(前の実行が終わるまで次を動かさない・失敗しても一覧を止めない)、`install_team_list.py` の入れるファイルに足した。仕様 `docs/specs/install_team_list.py.md` の入れるファイルの行と、`tests/medium_test_install_team_list.py` の期待の一覧も直した。
 - 手順6のテスト: `tests/test_release_desktop_process.py`(small)に、テスト一覧の7件を書いた。`python -m unittest discover -s tests -p "*test_*.py"` は334件すべて成功、`python scripts/lint.py` は問題なし。実機で `claude agents --json` とプロセスの一覧を読み、親のプロセスの判別と記録の最後の行(entrypoint・時刻)を読めることを、止めずに確かめた(その時点で止める対象は無し)。`python claude/vscode-team-list/install_team_list.py` で入れ直した。
-- 手順6-2: 利用者の操作待ち(VS Code のウィンドウの読み直しも頼む)。
+- 手順6-2: 利用者がデスクトップアプリで PG の会話に話しかけ、VS Code で「テストを終える(2回目)」と話した(12:19:36)。その後 12:19:59 まで、デスクトップアプリ側のプロセス(pid 1696)は止まらなかった。原因は、そのプロセスの子のプロセスに `conhost.exe` があり、仕様の「子のプロセスを持たない」に当たらないため(「設計への問い」に書き、SE に通知した)。手順6-3 は進めていない。
 
 ## レビュー
 
