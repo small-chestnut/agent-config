@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: VS Code のウィンドウを読み直し、デスクトップアプリで PG の会話に一度話しかけてから、VS Code の同じ会話で「テストを終える(3回目)」と話し、10 秒待ってデスクトップアプリで同じ会話を開いて、VS Code で話した所が出るかを見る操作(手順6-2のやり直し)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [/] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -152,6 +152,9 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - 手順6: `claude/vscode-team-list/release_desktop_process.py` を作り(仕様 `docs/specs/release_desktop_process.py.md` のとおり。`team_list.py` の `fetch_agents`・`projects_dir`・`run_claude`、`desktop_sessions.py` の `run_command`・`UTF8_OUTPUT`・`SHAPE_ERRORS`、`emit_json.py` の `emit` を使った)、`extension.js` の `refresh` の先頭で動かし(前の実行が終わるまで次を動かさない・失敗しても一覧を止めない)、`install_team_list.py` の入れるファイルに足した。仕様 `docs/specs/install_team_list.py.md` の入れるファイルの行と、`tests/medium_test_install_team_list.py` の期待の一覧も直した。
 - 手順6のテスト: `tests/test_release_desktop_process.py`(small)に、テスト一覧の7件を書いた。`python -m unittest discover -s tests -p "*test_*.py"` は334件すべて成功、`python scripts/lint.py` は問題なし。実機で `claude agents --json` とプロセスの一覧を読み、親のプロセスの判別と記録の最後の行(entrypoint・時刻)を読めることを、止めずに確かめた(その時点で止める対象は無し)。`python claude/vscode-team-list/install_team_list.py` で入れ直した。
 - 手順6-2: 利用者がデスクトップアプリで PG の会話に話しかけ、VS Code で「テストを終える(2回目)」と話した(12:19:36)。その後 12:19:59 まで、デスクトップアプリ側のプロセス(pid 1696)は止まらなかった。原因は、そのプロセスの子のプロセスに `conhost.exe` があり、仕様の「子のプロセスを持たない」に当たらないため(「設計への問い」に書き、SE に通知した)。手順6-3 は進めていない。
+
+- 手順6(やり直し): SE の答えのとおり、`release_desktop_process.py` の `choose_pids` で、子のプロセスから `conhost.exe` を除いた。`tests/test_release_desktop_process.py` に「子のプロセスが `conhost.exe` だけなら、選ぶ」を足した。全テスト成功・lint 問題なしで、`install_team_list.py` で入れ直した。実機の行で `choose_pids` を動かしても、記録の最後をデスクトップアプリが書いているので、今は止める対象が無い(止めずに確かめた)。
+- 手順6-2(やり直し): 利用者の操作待ち。
 
 ## レビュー
 
