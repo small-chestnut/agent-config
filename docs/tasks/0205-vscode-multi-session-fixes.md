@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: VS Code のウィンドウを読み直すか、開いている PG のタブを閉じてから、PG の会話を VS Code で開き、下のバーが Bypass と High かを見る操作(手順3のやり直し)。[PG](#local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)
 - [x] 1. やり方を決める(完了条件: 3つの不具合の直し方が設計の節に書いてある)
 - [/] 2. VS Code で開いた会話が、バイパスと effort high で動き、メッセージが届く(依存: 1)(完了条件: 利用者と R2-1・R3-1 を確かめた)
 - [ ] 3. どちらのアプリで話しても、もう片方で進んだ所が出る(依存: 2)(完了条件: 利用者と R1-1・R1-2 を確かめた)
@@ -111,7 +111,9 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 
 - 手順2: Claude Code のユーザーの設定(`C:/Users/Reo/.claude/settings.json`)に `"effortLevel": "high"` を足した。JSON として読めること・ほかの9個のキーが残ることを確かめた。
 - 手順1: 利用者が VS Code のユーザーの設定の68・69行目に2行を書き足した(PG が読んで確かめた)。
-- 手順3: 利用者が VS Code で PG の会話を開いた。Bypass permissions は出たが、effort は Medium で、`effortLevel` はファイルから消えていた。「設計への問い」に書き、SE に通知した。
+- 手順3(1回目): 利用者が VS Code で PG の会話を開いた。Bypass permissions は出たが、effort は Medium で、`effortLevel` はファイルから消えていた。「設計への問い」に書き、SE に通知した。
+- 手順2(やり直し): SE が reo-config 側で `effortLevel` を足した。PG は `~/.claude/settings.json` に `"effortLevel": "high"` があることを読んで確かめた。
+- 手順3(2回目): 利用者の操作待ち。
 
 ## レビュー
 
