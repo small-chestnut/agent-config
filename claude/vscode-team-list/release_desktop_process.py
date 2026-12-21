@@ -26,6 +26,7 @@ WINDOWS_PROCESSES = ["powershell", "-NoProfile", "-Command",
                      UTF8_OUTPUT + "Get-CimInstance Win32_Process | ForEach-Object "
                      "{ \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.ExecutablePath)\" }"]
 POSIX_PROCESSES = ["ps", "-axo", "pid=,ppid=,comm="]
+CONSOLE_HOST = "conhost.exe"  # Windows が、コンソールのプログラムにいつも付けるプロセス
 DESKTOP_MARKERS = ("\\windowsapps\\claude_", "\\anthropicclaude\\", "/claude.app/")
 
 
@@ -98,8 +99,8 @@ def read_last(session_id: str, projects: Path | None = None) -> Last | None:
 
 def choose_pids(rows: list[dict], procs: dict[int, Proc], last_of: Callable[[str], Last | None]) -> list[int]:
     """止めるプロセスの pid。同じ sessionId に VS Code 側の行があり、記録の最後を VS Code が書いていて、
-    デスクトップアプリ側の行が idle で、その最後の行より前に始まり、子のプロセスを持たないもの。(R1-2・ADR 0205-5)"""
-    parents = {proc.ppid for proc in procs.values()}
+    デスクトップアプリ側の行が idle で、その最後の行より前に始まり、(conhost.exe を除いて)子のプロセスを持たないもの。(R1-2・ADR 0205-5)"""
+    parents = {proc.ppid for proc in procs.values() if exe_name(proc.exe) != CONSOLE_HOST}  # コンソールの付き物は、作業ではない
     by_session: dict[str, list[dict]] = {}
     for row in rows:
         if isinstance(row, dict) and isinstance(row.get("sessionId"), str) and isinstance(row.get("pid"), int):

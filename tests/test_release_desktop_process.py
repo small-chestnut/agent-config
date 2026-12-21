@@ -57,6 +57,11 @@ class choose_pids(unittest.TestCase):
         rows = [row(10), row(20)]
         self.assertEqual(target.choose_pids(rows, procs(child), last()), [])
 
+    def test_デスクトップアプリ側の子のプロセスがconhost_exeだけなら_選ぶ(self):
+        console = (30, target.Proc(20, "C:\\Windows\\System32\\conhost.exe"))
+        rows = [row(10), row(20)]
+        self.assertEqual(target.choose_pids(rows, procs(console), last()), [20])
+
     def test_同じsessionIdにVSCode側の行が無ければ_選ばない(self):
         rows = [row(20)]
         self.assertEqual(target.choose_pids(rows, procs(), last()), [])
