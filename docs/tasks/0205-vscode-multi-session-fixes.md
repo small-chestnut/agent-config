@@ -42,6 +42,12 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 
 ### 分けたタスク
 
+#### reo-config: task-team の役割のモデルの effort を high にする
+
+- reo-config のリポジトリのタスク。PL が reo-config の PL に渡した。このリポジトリではチケットを作らない。
+- ゴール: reo-config の `user-settings.json` に、`"effortLevel": "high"`(済み)と、`"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "high"}}` を置く。
+- 元の要件: R3。なぜ: reo-config のフックが、起動のたびに Claude Code のユーザーの設定を `user-settings.json` で書き直すので、そこに置かないと消える(調べて分かったこと12・ADR 0205-4)。
+
 ### 決まっていない問い
 
 
@@ -57,8 +63,8 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 
 - `claude/skills/task-team-lead/vscode.md`(規則の文。SE が書く)
   - 子セッションを始める行の `--permission-mode auto` を、`--permission-mode <VS Code のユーザーの設定で claudeCode.allowDangerouslySkipPermissions が true で claudeCode.initialPermissionMode が bypassPermissions なら bypassPermissions、ほかは auto>` にし、行の末尾の ADR の番号に 0205-1 を足す。(R2・ADR 0205-1)
-  - 最初のターンの行の後に、次の行を足す。(R2・R3・ADR 0205-1・0205-2)
-    「- PL は、VS Code の中で動くときの最初のターンで、Claude Code のユーザーの設定の `effortLevel` が high でなければ、VS Code で開いたチームの会話が high で動かないことを、VS Code のユーザーの設定で `claudeCode.allowDangerouslySkipPermissions` が true で `claudeCode.initialPermissionMode` が `bypassPermissions` でなければ、デスクトップアプリでバイパスで動くチームの会話を VS Code で開くと、役割の間のメッセージが保留されることを、利用者に1行で伝える。(ADR 0205-1・0205-2)」
+  - 最初のターンの行の後に、次の行を足す。(R2・R3・ADR 0205-1・0205-4)
+    「- PL は、VS Code の中で動くときの最初のターンで、Claude Code のユーザーの設定の `modelSettings` で、SKILL.md で役割に決めたモデルのどれかの `effortLevel` が high でなければ、VS Code で開いたそのモデルのチームの会話が high で動かないことを、VS Code のユーザーの設定で `claudeCode.allowDangerouslySkipPermissions` が true で `claudeCode.initialPermissionMode` が `bypassPermissions` でなければ、デスクトップアプリでバイパスで動くチームの会話を VS Code で開くと、役割の間のメッセージが保留されることを、利用者に1行で伝える。(ADR 0205-1・0205-4)」
 - `docs/specs/notify_user_in_vscode.py.md` の「バックグラウンドのセッション(`cli`)でも」の行の「`--permission-mode auto` で始める」を、「`--permission-mode auto` か `bypassPermissions` で始める」にする(SE が設計のコミットで直す)。(R2)
 - この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
@@ -128,6 +134,6 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - [x] 最初のターンに足す行の「`effortLevel` と `claudeCode.initialPermissionMode` が揃っていなければ」は、何の値と揃うのか(high・bypass か、デスクトップアプリのチームのモードか)が二通りに読める。
 - [x] 手順1で PG が Claude の拡張機能の権限設定(`allowDangerouslySkipPermissions`・bypass)を書き足す。全体の CLAUDE.md の安全の原則に関わり、Claude Code の組み込みの規則で PG が断る見込みが高く、利用者の許可を PG に届ける手順も無い。(安全の原則に関わるので、修正は頼まず通知する)
 - [x] 手順5は開いたままの会話の入力欄を押して確かめるが、受け入れ条件 R1-1 は「チームの一覧でその会話を押すと」出ること。調べて分かったこと10では、表示したときと入力欄を押したときで読み直す条件が違う。
-- [ ] ADR 0205-4 の前提2は、ターミナルの Claude Code 2.1.325 の配布物で読んだ事実だが、VS Code の会話は拡張機能に同梱の 2.1.353 の claude.exe で動く。2.1.353 の claude.exe で `modelSettings` の effort の扱いとして見つかるのは `maxEffortLevel` だけだった。前提2は、前提3の「high と medium の間で変わる」も説明しない(Sonnet に一番上の値が使われないなら、いつも Medium になるはず)。原因が確かでなく、`modelSettings` を足しても R3-1 を満たすか分からない。
-- [ ] 置くファイルの節が引く vscode.md の最初のターンの行(書き済みの `claude/skills/task-team-lead/vscode.md` の行も)は、一番上の `effortLevel` を見て ADR 0205-2 を指すままで、ADR 0205-4 と食い違う。役割のモデルの `modelSettings` が無くても、PL は利用者に伝えない。ADR 0205-4 の理由2「役割のモデルを替えたら足す」をする所も無い。
-- [ ] reo-config のタスクに分けたが、「分けたタスク」の節が空で、そのタスクの要件(足す値)と「なぜ」が無い。
+- [x] ADR 0205-4 の前提2は、ターミナルの Claude Code 2.1.325 の配布物で読んだ事実だが、VS Code の会話は拡張機能に同梱の 2.1.353 の claude.exe で動く。2.1.353 の claude.exe で `modelSettings` の effort の扱いとして見つかるのは `maxEffortLevel` だけだった。前提2は、前提3の「high と medium の間で変わる」も説明しない(Sonnet に一番上の値が使われないなら、いつも Medium になるはず)。原因が確かでなく、`modelSettings` を足しても R3-1 を満たすか分からない。
+- [x] 置くファイルの節が引く vscode.md の最初のターンの行(書き済みの `claude/skills/task-team-lead/vscode.md` の行も)は、一番上の `effortLevel` を見て ADR 0205-2 を指すままで、ADR 0205-4 と食い違う。役割のモデルの `modelSettings` が無くても、PL は利用者に伝えない。ADR 0205-4 の理由2「役割のモデルを替えたら足す」をする所も無い。
+- [x] reo-config のタスクに分けたが、「分けたタスク」の節が空で、そのタスクの要件(足す値)と「なぜ」が無い。
