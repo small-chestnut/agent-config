@@ -1,6 +1,6 @@
 # 0205-2 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `effortLevel` を high にして保つ
 
-状態: 採用
+状態: 置き換え済み(0205-4)
 日付: 2026-12-21
 対象: 全体
 決定者: Claude

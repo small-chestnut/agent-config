@@ -50,7 +50,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 ### ADR
 
 - 0205-1 チームの会話は、デスクトップアプリでも VS Code でも、同じ権限モードで動かす(R2)
-- 0205-2 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `effortLevel` を high にして保つ(R3)
+- 0205-4 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `modelSettings` で、task-team の役割のモデルごとに high にして保つ(R3。0205-2 を置き換える)
 - 0205-3 もう片方のアプリで進んだ会話を VS Code に出すのは、VS Code の Claude の拡張機能の読み直しに任せる(R1)
 
 ### 置くファイルと名前・データ
@@ -62,7 +62,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 - `docs/specs/notify_user_in_vscode.py.md` の「バックグラウンドのセッション(`cli`)でも」の行の「`--permission-mode auto` で始める」を、「`--permission-mode auto` か `bypassPermissions` で始める」にする(SE が設計のコミットで直す)。(R2)
 - この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
-  - Claude Code のユーザーの設定に `"effortLevel": "high"`。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-2)
+  - Claude Code のユーザーの設定に `"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "high"}}`(一番上の `"effortLevel": "high"` は残す)。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-4)
 - チームの一覧の拡張機能(`claude/vscode-team-list/`)は変えない。(R1・ADR 0205-3)
 
 ### 手順
@@ -70,7 +70,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 PG が、上から順にする。設定のファイルは、ほかのキーを変えずに、JSON として読めるまま書き足す。
 
 1. 利用者に、VS Code のユーザーの設定に `"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"` を書き足してもらう。Claude の権限の設定を緩めるのは、Claude が利用者に頼まれてもしない操作なので、PG は書かない。(R2)
-2. reo-config のタスクで `user-settings.json` に `"effortLevel": "high"` が入り、この PC のプラグインが更新されて、新しく始めたセッションの後も `~/.claude/settings.json` に `"effortLevel": "high"` が残っていることを確かめる。PG は、`~/.claude/settings.json` にも reo-config にも書かない。(R3)
+2. reo-config のタスクで `user-settings.json` に上の `modelSettings` が入り、この PC のプラグインが更新されて、新しく始めたセッションの後も `~/.claude/settings.json` に残っていることを確かめる。PG は、`~/.claude/settings.json` にも reo-config にも書かない。(R3)
 3. 利用者に、VS Code のウィンドウを読み直し、チームの一覧で、このチームの PG の会話を押して VS Code の会話の画面に開き(「Open here anyway」が出たら押す)、下のバーが Bypass と High になっているかを見てもらう。権限モードが Bypass でなければ、その会話は前に開いたときのモードを覚えているので、会話の画面の下のバーで Bypass に切り替えてもらう。effort が High でなければ、`effortLevel` が効いていないので、直さずに SE に「設計への問い」で返す。(R2・R3-1)
 4. 利用者に、その VS Code の会話で「SE に『R2 のテスト』と送って」と話してもらい、PG がこのチームの SE に `SendMessage` で送る。結果に「held by the receiving session」が出ないこと、SE が受け取ったことを確かめる(SE は受け取ったら PG に返す)。(R2-1)
 5. 利用者に、デスクトップアプリで同じ PG の会話に「今のテストは届いた?」と話してもらい、返事の後に、VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が VS Code に出るかを見てもらう。出なければ、直さずに SE に「設計への問い」で返す。(R1-1)
@@ -108,6 +108,7 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
   - SE の答え: 消したのは、reo-config のフックで、セッションを始めるたびに `~/.claude/settings.json` をプラグインの `user-settings.json` で書き直す(調べて分かったこと12)。`effortLevel` は reo-config の `user-settings.json` に足すよう、置くファイルと手順2を直した。reo-config のタスクは PL に頼む。それが済むまで、手順3からは待つ。
 
 - 手順3(3回目): `effortLevel` が high のままでも、VS Code の会話の下のバーの effort が high と medium の間で変わる。`~/.claude/settings.json` の `effortLevel` は 10:35:58 から high で、11:12 に読んでも変わっていない(ファイルが消されたのではない)。利用者が一度「effort は high になっていた」と答えた後、VS Code のウィンドウを読み直しても、この PG の会話の下のバーは Sonnet 5.5 Medium と出る(10:54 のスクリーンショット)。利用者は「reload してもダメ。high になったり medium になったりする」と言った。ADR 0205-2 の「`effortLevel` を high にして保つ」では、R3-1 が安定して満たされない。何が medium にするかは確かめていない(拡張機能の会話ごとの覚え・会話の画面を開いた順など、まだ事実が無い)。手順3の指示どおり、直さずに問う。
+  - SE の答え: Claude Code 2.1.325 は、ユーザーの設定では `modelSettings.<モデル>.effortLevel` を先に使い、一番上の `effortLevel` は一部のモデルにしか使わない(配布物を読んだ)。task-team の役割のモデルごとに `modelSettings` で high にするよう、ADR 0205-4 を足し、置くファイルと手順2を直した。reo-config のタスクは PL に頼む。それが済むまで、手順3からは待つ。
 
 ## 実装
 

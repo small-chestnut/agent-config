@@ -1,0 +1,28 @@
+# 0205-4 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `modelSettings` で、task-team の役割のモデルごとに high にして保つ
+
+状態: 提案
+日付: 2026-12-21
+対象: 全体
+置き換える: 0205-2
+決定者: Claude
+
+## 前提
+
+1. VS Code の Claude の拡張機能 2.1.353 は、会話を開くとき CLI に effort を渡さず、会話ごとの effort を覚えない(ADR 0205-2 の前提1・2)。
+2. Claude Code 2.1.325 は、ユーザーの設定では、`modelSettings.<モデル>.effortLevel` を先に使い、一番上の `effortLevel` は一部のモデルにしか使わない(配布物を 2026-12-21 に読んだ)。
+3. 一番上の `effortLevel` を high にしても、VS Code で開いた `claude-sonnet-5-5` の PG の会話は、下のバーが High と Medium の間で変わり、ウィンドウを読み直しても Medium が出た(2026-12-21 に利用者が確かめた)。
+4. task-team の役割のモデルは、`claude-opus-5-5`(PL・SE・QA)と `claude-sonnet-5-5`(PG と、設計レビューをしないときの QA)。
+5. この利用者の PC では、Claude Code のユーザーの設定は、プラグイン reo-config の `user-settings.json` で起動のたびに書き直される(ADR 0205-2 の前提4)。
+
+## 決めたこと
+
+VS Code でチームの会話を開いても high で動くよう、Claude Code のユーザーの設定の `modelSettings` で、task-team の役割のモデルごとに `effortLevel` を high にする。
+
+## 捨てた案
+
+1. 一番上の `effortLevel` を high にする(0205-2): 前提3のとおり、Sonnet の会話が high で動かなかった。
+
+## 理由
+
+1. 前提2で、モデルごとの値は、どのモデルにも一番上の値より先に効く。
+2. 役割のモデルを替えたら、`modelSettings` にそのモデルを足す。
