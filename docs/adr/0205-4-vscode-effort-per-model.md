@@ -10,7 +10,7 @@
 
 1. VS Code の Claude の拡張機能 2.1.353 は、会話を開くとき CLI に effort を渡さず、会話ごとの effort を覚えない(ADR 0205-2 の前提1・2)。
 2. Claude Code 2.1.325 は、ユーザーの設定では、`modelSettings.<モデル>.effortLevel` を先に使い、一番上の `effortLevel` は一部のモデルにしか使わない(配布物を 2026-12-21 に読んだ)。
-3. 一番上の `effortLevel` を high にしても、VS Code で開いた `claude-sonnet-5-5` の PG の会話は、下のバーが High と Medium の間で変わり、ウィンドウを読み直しても Medium が出た(2026-12-21 に利用者が確かめた)。
+3. 一番上の `effortLevel` を high にしても、VS Code で開いた `claude-sonnet-5-5` の PG の会話は、CLI が動き出す前の画面では High と出て、「Open here anyway」を押して CLI が動き出すと Medium になり、ウィンドウを読み直しても同じだった(2026-12-21 に利用者が確かめた)。拡張機能は、動き出す前は設定の `effortLevel` を、動き出した後は CLI が使う effort を出す。
 4. task-team の役割のモデルは、`claude-opus-5-5`(PL・SE・QA)と `claude-sonnet-5-5`(PG と、設計レビューをしないときの QA)。
 5. この利用者の PC では、Claude Code のユーザーの設定は、プラグイン reo-config の `user-settings.json` で起動のたびに書き直される(ADR 0205-2 の前提4)。
 
