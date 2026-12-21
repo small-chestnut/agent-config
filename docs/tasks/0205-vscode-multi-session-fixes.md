@@ -128,3 +128,6 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 - [x] 最初のターンに足す行の「`effortLevel` と `claudeCode.initialPermissionMode` が揃っていなければ」は、何の値と揃うのか(high・bypass か、デスクトップアプリのチームのモードか)が二通りに読める。
 - [x] 手順1で PG が Claude の拡張機能の権限設定(`allowDangerouslySkipPermissions`・bypass)を書き足す。全体の CLAUDE.md の安全の原則に関わり、Claude Code の組み込みの規則で PG が断る見込みが高く、利用者の許可を PG に届ける手順も無い。(安全の原則に関わるので、修正は頼まず通知する)
 - [x] 手順5は開いたままの会話の入力欄を押して確かめるが、受け入れ条件 R1-1 は「チームの一覧でその会話を押すと」出ること。調べて分かったこと10では、表示したときと入力欄を押したときで読み直す条件が違う。
+- [ ] ADR 0205-4 の前提2は、ターミナルの Claude Code 2.1.325 の配布物で読んだ事実だが、VS Code の会話は拡張機能に同梱の 2.1.353 の claude.exe で動く。2.1.353 の claude.exe で `modelSettings` の effort の扱いとして見つかるのは `maxEffortLevel` だけだった。前提2は、前提3の「high と medium の間で変わる」も説明しない(Sonnet に一番上の値が使われないなら、いつも Medium になるはず)。原因が確かでなく、`modelSettings` を足しても R3-1 を満たすか分からない。
+- [ ] 置くファイルの節が引く vscode.md の最初のターンの行(書き済みの `claude/skills/task-team-lead/vscode.md` の行も)は、一番上の `effortLevel` を見て ADR 0205-2 を指すままで、ADR 0205-4 と食い違う。役割のモデルの `modelSettings` が無くても、PL は利用者に伝えない。ADR 0205-4 の理由2「役割のモデルを替えたら足す」をする所も無い。
+- [ ] reo-config のタスクに分けたが、「分けたタスク」の節が空で、そのタスクの要件(足す値)と「なぜ」が無い。
