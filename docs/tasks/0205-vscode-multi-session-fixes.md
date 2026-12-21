@@ -72,7 +72,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 - この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
   - Claude Code のユーザーの設定に `"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "high"}}`(一番上の `"effortLevel": "high"` は残す)。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-4)
-- `claude/vscode-team-list/release_desktop_process.py` とそのテスト `tests/test_release_desktop_process.py` を消し、`extension.js` の `release_desktop_process.py` を動かす所と、`install_team_list.py` の `SOURCES` と `tests/medium_test_install_team_list.py` の期待の `release_desktop_process.py` を除き、`docs/specs/install_team_list.py.md` に名前があれば除く(PG)。仕様 `docs/specs/release_desktop_process.py.md` は SE が消した。(R1-2・ADR 0205-6)
+- `claude/vscode-team-list/release_desktop_process.py` とそのテスト `tests/test_release_desktop_process.py` を消し、`extension.js` の `release_desktop_process.py` を動かす所と、`install_team_list.py` の `SOURCES` と `tests/medium_test_install_team_list.py` の期待の `release_desktop_process.py` を除き(PG)。仕様 `docs/specs/release_desktop_process.py.md` は SE が消し、`docs/specs/install_team_list.py.md` からも名前を除いた。(R1-2・ADR 0205-6)
 
 ### 手順
 
