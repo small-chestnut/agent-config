@@ -1,6 +1,6 @@
 # 0205-vscode-multi-session-fixes VS Code でマルチセッションがうまく動かない所を直す
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
