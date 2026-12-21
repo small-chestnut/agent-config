@@ -24,7 +24,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 - 決定者: 利用者
 - なぜ: 利用者が「セッションが同期されない」と言い、同じ会話を「どちらでも話しうる」と言った。
 - 受け入れ条件 R1-1: デスクトップアプリで話した後に、VS Code のチームの一覧でその会話を押して入力欄を押すと、VS Code の会話の画面に、デスクトップアプリで話した所までが出る。
-- 受け入れ条件 R1-2: VS Code で話した後に、デスクトップアプリでその会話を開くと、VS Code で話した所までが出る。
+- 受け入れ条件 R1-2: VS Code で話した後に、デスクトップアプリでその会話に話しかけると、VS Code で話した所までが出る(開いただけでは出ない。利用者が「戻してよい」と言った)。
 
 ### R2 役割の間のメッセージが、保留されずに届く
 
@@ -58,7 +58,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 ### ADR
 
 - 0205-1 チームの会話は、デスクトップアプリでも VS Code でも、同じ権限モードで動かす(R2)
-- 0205-5 VS Code で話した会話は、チームの一覧の拡張機能が、デスクトップアプリ側の待っているプロセスを止めて、デスクトップアプリに記録から読み直させる(R1-2。0205-3 の一部を置き換える)
+- 0205-6 VS Code で話した所は、デスクトップアプリでその会話が次に動いたときに出る形にし、デスクトップアプリ側のプロセスは止めない(R1-2。0205-5 を置き換える)
 - 0205-4 VS Code で開いた会話の effort は、Claude Code のユーザーの設定 `modelSettings` で、task-team の役割のモデルごとに high にして保つ(R3。0205-2 を置き換える)
 - 0205-3 もう片方のアプリで進んだ会話を VS Code に出すのは、VS Code の Claude の拡張機能の読み直しに任せる(R1)
 
@@ -72,9 +72,7 @@ VS Code で task-team を動かすとき、セッションの会話がデスク�
 - この PC の設定(コードの外。VS Code の設定は利用者が、Claude Code の設定は reo-config のタスクで書く)
   - VS Code のユーザーの設定 `C:/Users/Reo/AppData/Roaming/Code/User/settings.json` に、`"claudeCode.allowDangerouslySkipPermissions": true` と `"claudeCode.initialPermissionMode": "bypassPermissions"`。(R2・ADR 0205-1)
   - Claude Code のユーザーの設定に `"modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}, "claude-sonnet-5-5": {"effortLevel": "high"}}`(一番上の `"effortLevel": "high"` は残す)。この PC では、`~/.claude/settings.json` は起動のたびに reo-config の `user-settings.json` で書き直されるので(調べて分かったこと12)、reo-config のリポジトリの `user-settings.json` に足す。このリポジトリの外なので、reo-config のタスクで足す。(R3・ADR 0205-4)
-- `claude/vscode-team-list/release_desktop_process.py`(新しく作る。PG): 仕様 `docs/specs/release_desktop_process.py.md` のとおり。`claude agents --json` の読み方は `team_list.py` の今の読み方を、記録のフォルダは `team_list.py` の `projects_dir`(326 行目あたりの `read_updated` と同じ探し方)を、親のプロセスの読み方は `desktop_sessions.py` の `WINDOWS_COMMAND`・`POSIX_COMMAND`・`run_command`(19〜60 行目)を使い、同じ処理を写さない。止めるのは Windows では `taskkill /PID <pid> /F` ではなく `Stop-Process` か `os.kill`。止める行を選ぶ所は、外から読む物を引数で受ける関数にし、small のテストで確かめる。(R1-2・ADR 0205-5)
-- `claude/vscode-team-list/extension.js`: 一覧を読み直すたび(`activate` の中の、`REFRESH_MS`・`BACKGROUND_REFRESH_MS` ごとの読み直し)に、`runScript` で `release_desktop_process.py` を動かす。結果は使わず、失敗しても一覧を止めない。(R1-2・ADR 0205-5)
-- `claude/vscode-team-list/install_team_list.py` が VSIX に入れるファイルに、`release_desktop_process.py` が入ること(入れるファイルの選び方が名前の一覧なら足す)。(R1-2)
+- `claude/vscode-team-list/release_desktop_process.py` とそのテスト `tests/test_release_desktop_process.py` を消し、`extension.js` の `release_desktop_process.py` を動かす所と、`install_team_list.py` の `SOURCES` と `tests/medium_test_install_team_list.py` の期待の `release_desktop_process.py` を除き、`docs/specs/install_team_list.py.md` に名前があれば除く(PG)。仕様 `docs/specs/release_desktop_process.py.md` は SE が消した。(R1-2・ADR 0205-6)
 
 ### 手順
 
@@ -85,9 +83,7 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 3. 利用者に、VS Code のウィンドウを読み直し、チームの一覧で、このチームの PG の会話を押して VS Code の会話の画面に開き(「Open here anyway」が出たら押す)、下のバーが Bypass と High になっているかを見てもらう。権限モードが Bypass でなければ、その会話は前に開いたときのモードを覚えているので、会話の画面の下のバーで Bypass に切り替えてもらう。effort が High でなければ、`effortLevel` が効いていないので、直さずに SE に「設計への問い」で返す。(R2・R3-1)
 4. 利用者に、その VS Code の会話で「SE に『R2 のテスト』と送って」と話してもらい、PG がこのチームの SE に `SendMessage` で送る。結果に「held by the receiving session」が出ないこと、SE が受け取ったことを確かめる(SE は受け取ったら PG に返す)。(R2-1)
 5. 利用者に、デスクトップアプリで同じ PG の会話に「今のテストは届いた?」と話してもらい、返事の後に、VS Code のチームの一覧でその会話を押して入力欄を押し、デスクトップアプリで話した所が VS Code に出るかを見てもらう。出なければ、直さずに SE に「設計への問い」で返す。(R1-1)
-6. `release_desktop_process.py` と extension.js を実装し、`python claude/vscode-team-list/install_team_list.py` で入れ直して、利用者に VS Code のウィンドウを読み直してもらう。
-6-2. 利用者に、デスクトップアプリで PG の会話に一度話しかけてもらい(デスクトップアプリ側のプロセスが動き出す)、続けて VS Code の同じ会話で「テストを終える(2回目)」と話してもらう。返事の後 10 秒待って、デスクトップアプリで同じ会話を開き、VS Code で話した所が出るかを見てもらう。続けて、デスクトップアプリでその会話に話しかけて返事が来るかも見てもらう。(R1-2)
-6-3. 6-2 と同じに、VS Code で PG の会話に話してもらい、10 秒待ってデスクトップアプリ側のプロセスが止まったこと(`claude agents --json` でその sessionId の行が VS Code 側の1つだけ)を確かめてから、SE に、PG の会話の id(local_dab433a3-0e99-4e1e-b1bd-b491dfed17dc)へ `SendMessage` でテストを送るよう頼み、PG の会話に届いて返事が SE に来るかを確かめる。(R2・R1-2)
+6. `release_desktop_process.py` を消す変更をし、`python claude/vscode-team-list/install_team_list.py` で入れ直す。R1-2(デスクトップアプリで話しかけると VS Code の分が出る)は、2026-12-21 03:19〜03:22(UTC)の PG の会話で確かめ済み(「設計への問い」の手順6-2の記録)。(R1-2)
 7. 利用者に、今2つのプロセスで動いている会話(LogiFee の PL・3652 SE・3649 SE・company-sites SE など、`claude agents --json` で同じ sessionId が2行ある会話)は、VS Code の会話の画面で一度 Bypass に切り替えるか、VS Code のタブを閉じれば、以後は保留が起きないことを1行で伝える。
 
 ### テスト一覧
@@ -96,14 +92,8 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| 記録の最後を VS Code が書き、デスクトップアプリ側が idle なら、デスクトップアプリ側の pid だけを選ぶ | small | R1-2 |
-| 記録の最後をデスクトップアプリが書いていれば、何も選ばない | small | R1-2 |
-| デスクトップアプリ側が busy なら、選ばない | small | R1-2 |
-| デスクトップアプリ側の startedAt が記録の最後の VS Code の行より後なら、選ばない | small | R1-2 |
-| デスクトップアプリ側が子のプロセスを持てば、選ばない | small | R1-2 |
-| デスクトップアプリ側の子のプロセスが `conhost.exe` だけなら、選ぶ | small | R1-2 |
+| 消す: `tests/test_release_desktop_process.py` の全部 | - | - |
 | 同じ sessionId に VS Code 側の行が無ければ、選ばない | small | R1-2 |
-| 読めないときは、何も止めずに `[]` を出す | small | R1-2 |
 
 ### サブタスクの前提
 
@@ -137,6 +127,7 @@ PG が、上から順にする。設定のファイルは、ほかのキーを�
   - SE の答え(手順6-2): `conhost.exe` は、Windows がコンソールのプログラムにいつも付けるもので、バックグラウンドの作業ではない。子のプロセスから `conhost.exe` を除くよう、仕様・ADR 0205-5 の理由4・テスト一覧を直した。
 
 - 手順6-2(やり直し)で、デスクトップアプリ側のプロセスが無いのに、デスクトップアプリで会話を開いても VS Code で話した所が出なかった(R1-2)。事実: (1) 12:24:55 に VS Code で話し、12:25:13 の `claude agents --json` に、この会話のデスクトップアプリ側の行が無かった(止めたのが `release_desktop_process.py` かは、ログが無く断定できない)。(2) 利用者がデスクトップアプリで開いたあとの画面は、「あ」と PG の返事で止まり、「テストを終える(3回目)」は出なかった。(3) 12:26:12 に、デスクトップアプリ側のプロセス(pid 108584)が新しく始まっていた(利用者が会話を開いたときか)。(4) 前の「テストを終える(2回目)」がデスクトップアプリに出たときは、直前の 12:20:55 に別のセッションからのメッセージがデスクトップアプリ側に届き、そのプロセスが始まっていた(2回目の記録の `entrypoint` の並びと pid 94236 の `startedAt` から)。調べて分かったこと(ADR 0205-5 の前提2)は「プロセスを止めて開くと出た」だが、今回はプロセスが無くても、開いただけでは出なかった。デスクトップアプリは、会話を開いたときでなく、プロセスを始めたときに記録を読む可能性があるが、確かめていない。ADR 0205-5 の前提2・理由2を、設計で見直す必要がある。
+  - SE の答え(手順6-2のやり直し): デスクトップアプリは、開いただけでは読み直さず、その会話が次に動いたときに出す。利用者が、話しかけると出る形に「戻してよい」と言ったので、ADR 0205-6 で 0205-5 を置き換え、プロセスを止める仕組みを消す設計にした。
 
 ## 実装
 
