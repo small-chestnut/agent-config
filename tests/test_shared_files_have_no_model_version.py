@@ -4,19 +4,13 @@
 (ADR 0206-1)
 実行(この階層で): python -m unittest discover -s tests
 """
-import importlib.util
 import re
+import sys
 import unittest
 from pathlib import Path
 
-# 実行のしかたで tests/ が import の探す所に入らないので、同じ階層のテストのファイルをパスで読む
-_spec = importlib.util.spec_from_file_location(
-    "test_shared_files_have_no_owner_only_text",
-    Path(__file__).resolve().parent / "test_shared_files_have_no_owner_only_text.py",
-)
-_owner_only = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_owner_only)
-shared_files = _owner_only.shared_files
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_shared_files_have_no_owner_only_text import shared_files
 
 MODEL_VERSION = re.compile(r"(?i)\b(opus|sonnet|haiku|fable)[ -]?\d")
 

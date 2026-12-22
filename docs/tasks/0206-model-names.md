@@ -71,7 +71,7 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 
 - スクリプトの既定のモデルを `opus` にした(`ask_rule_line_meaning_in_fresh_sessions.py` の `DEFAULT_MODEL`)。(R1-2)
 - 既存のテスト2つの値を `opus`・`sonnet` にした。(R1-2)
-- 新しいテスト `tests/test_shared_files_have_no_model_version.py` を足した。`shared_files()` は、`python -m unittest tests/<ファイル>.py` で動かしても読めるよう、import でなくパスから読み込む。(R1-3)
+- 新しいテスト `tests/test_shared_files_have_no_model_version.py` を足した。`shared_files()` は、テストのフォルダを `sys.path` に足してから import する。(R1-3)
 - 実行: `python -m unittest tests/test_ask_rule_line_meaning_in_fresh_sessions.py tests/test_shared_files_have_no_model_version.py` が通る(12件)。`python -m unittest discover -s tests` が通る(215件)。`python scripts/lint.py` が通る。medium は CI に任せた。
 - 新しいテストは、SE が直す前の `task-team-lead` の `SKILL.md`(HEAD)に `opus-5`・`sonnet-5` が各2つあるので、そのコミットでは失敗する。直した後の作業コピーでは通る。
 - 設計の Nit(R1-3 の指す先)は SE の設計の文なので直していない。
@@ -79,4 +79,4 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 ## レビュー
 
 - [x] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
-- [ ] 新しいテストの `shared_files()` を、設計の「import して集める」と違い、`importlib.util.spec_from_file_location` でパスから読み込んでいる。tests/ の下のほかのファイルを使うテストは、`sys.path.insert(0, str(Path(__file__).resolve().parent))` の後に import している(`tests/medium_test_build_plugin.py` の12〜13行目など。`tests/helpers.py` の冒頭の説明も同じ)ので、`python -m unittest tests/<ファイル>.py` で動かしても読める。同じ形にする。
+- [x] 新しいテストの `shared_files()` を、設計の「import して集める」と違い、`importlib.util.spec_from_file_location` でパスから読み込んでいる。tests/ の下のほかのファイルを使うテストは、`sys.path.insert(0, str(Path(__file__).resolve().parent))` の後に import している(`tests/medium_test_build_plugin.py` の12〜13行目など。`tests/helpers.py` の冒頭の説明も同じ)ので、`python -m unittest tests/<ファイル>.py` で動かしても読める。同じ形にする。
