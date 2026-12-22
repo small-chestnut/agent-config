@@ -1,6 +1,6 @@
 # 0206-1 役割のモデルは、版を書かずに Opus・Sonnet の最新版で指す
 
-状態: 提案
+状態: 採用
 日付: 2026-12-22
 対象: task-team-lead・prompt-structure
 置き換える: 0067-1・0160-1・0170-2・0174-5 の、モデルを版(`claude-opus-5-5`・`claude-sonnet-5-5`・Opus 5.5)で指した所

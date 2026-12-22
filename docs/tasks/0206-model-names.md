@@ -1,6 +1,6 @@
 # 0206-model-names モデルの指定から版を除く
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -70,3 +70,5 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 ## 実装
 
 ## レビュー
+
+- [ ] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
