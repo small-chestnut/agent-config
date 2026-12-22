@@ -8,7 +8,7 @@
 
 ## 前提
 
-- `claude` の `--model` は、`opus`・`sonnet`・`fable` を、それぞれの最新のモデルのエイリアスとして受ける(`claude --help`、2026-12-22)。
+- `claude` の `--model` は、`opus`・`sonnet`・`fable` を、それぞれの最新のモデルのエイリアスとして受ける(`claude --help`、2026-12-22)。指す版は、入っている `claude` の版で変わり、2.1.354 では `claude-opus-5-6`、2.1.325 では `claude-opus-5-5` だった(2026-12-22 に動かして確かめた)。
 - Claude Code のセッションの環境の説明には、その時の最新のモデルの ID が示される(2026-12-22 は `claude-opus-5-6`・`claude-sonnet-5-6`・`claude-haiku-5-5`・`claude-fable-5-2`)。
 - `start_session` で開始するセッションのモデルは、開始する側と同じか安いものしか選べない(ADR 0160-1 の前提)。
 

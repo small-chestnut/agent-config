@@ -7,7 +7,7 @@ PC: Reo-Desktop
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0206-1 が書いてある)
-- [ ] 2. PL の手順のモデルの指定を、版を書かない形に直す(依存: 1)(完了条件: skill `task-team-lead` のモデルの2行に版が無い)
+- [x] 2. PL の手順のモデルの指定を、版を書かない形に直す(依存: 1)(完了条件: skill `task-team-lead` のモデルの2行に版が無い)
 - [x] 3. 規則の1行を読ませるスクリプトの既定のモデルを、最新の Opus にする(依存: 1)(完了条件: 既定のモデルが `opus` で、仕様とテストが合っている)
 - [x] 4. 配るファイルにモデルの版を書かないテストを足す(依存: 2・3)(完了条件: テストが通る)
 
@@ -45,7 +45,7 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
   - 33行目: `- SE と QA は最新の Opus の high、PG は最新の Sonnet の high で開始し、SE が設計レビューをしないと通知したら、QA を最新の Sonnet の high に替え、利用者が頼まない限り、ほかには替えない。(ADR 0067-1・0170-2・0174-5・0206-1)`
 - `claude/skills/prompt-structure/ask_rule_line_meaning_in_fresh_sessions.py` の15行目 `DEFAULT_MODEL = "claude-opus-5-5"` を `DEFAULT_MODEL = "opus"  # 最新の Opus のエイリアス(ADR 0206-1)` にする(PG)。(R1-2)
 - `docs/specs/ask_rule_line_meaning_in_fresh_sessions.py.md` の12行目を `- モデルは、`--model` で指定しなければ `opus`(最新の Opus を指す `claude` のエイリアス)。(ADR 0206-1)` にする(SE が設計のコミットで直す)。(R1-2)
-- `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の `test_モデルを指定しなければOpusで起動する`(141〜145行目)の期待値を `"opus"` にし、`test_指定したモデルで起動する`(147〜151行目)で渡す値と期待値を `"sonnet"` にする(PG)。(R1-2・R1-3)
+- `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の `test_モデルを指定しなければOpusで起動する`(141〜145行目)の期待値を `"opus"` にし、`test_指定したモデルで起動する`(147〜151行目)で渡す値と期待値を `"sonnet"` にする(PG)。(R1-2)
 - 新しいテスト `tests/test_shared_files_have_no_model_version.py`(PG)。`claude/` の下のテキストのファイルは、`tests/test_shared_files_have_no_owner_only_text.py` の `shared_files()` を import して集める。モデルの版は、正規表現 `(?i)\b(opus|sonnet|haiku|fable)[ -]?\d` で探し、当たりが無いことを確かめる。冒頭の説明に `(ADR 0206-1)` を書く。(R1-3)
 
 ### 手順
@@ -55,7 +55,7 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 3. PG が、スクリプト・テストを直し、新しいテストを足す。(R1-2・R1-3)
 4. 確かめ方: `python -m unittest tests/test_ask_rule_line_meaning_in_fresh_sessions.py tests/test_shared_files_have_no_model_version.py` が通り、新しいテストは、`task-team-lead` の2行を直す前のコミットで失敗する。(R1-1・R1-3)
 
-設計の根拠: `claude --help` の `--model` の説明は、`opus`・`sonnet`・`fable` を最新のモデルのエイリアスとしている(2026-12-22 に、この PC の `claude` で読んだ)。
+設計の根拠: `claude --help` の `--model` の説明と、公式の説明(https://code.claude.com/docs/en/model-config)は、`opus`・`sonnet` を最新のモデルのエイリアスとしている。エイリアスが指す版は、入っている `claude` の版で変わる。2026-12-22 に動かすと、2.1.354 では `claude-opus-5-6`・`claude-sonnet-5-6`、2.1.325 では `claude-opus-5-5`・`claude-sonnet-5-5` だった。
 
 ### テスト一覧
 
@@ -78,5 +78,5 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 
 ## レビュー
 
-- [ ] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
+- [x] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
 - [ ] 新しいテストの `shared_files()` を、設計の「import して集める」と違い、`importlib.util.spec_from_file_location` でパスから読み込んでいる。tests/ の下のほかのファイルを使うテストは、`sys.path.insert(0, str(Path(__file__).resolve().parent))` の後に import している(`tests/medium_test_build_plugin.py` の12〜13行目など。`tests/helpers.py` の冒頭の説明も同じ)ので、`python -m unittest tests/<ファイル>.py` で動かしても読める。同じ形にする。
