@@ -1,61 +1,75 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: ヒアリング中
+ステータス: 設計中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 役割とサブエージェントのモデルと effort の分け方(PL・SE・QA は Opus の high、PG は Opus の low、サブエージェントは Sonnet の medium)で設計に進めてよいかの答え [0207-role-model-effort SE](#local_2a3ea6a1-bd72-4b6c-b3f7-250b3c2249ae)
-- [/] 1. やり方を決める(完了条件: 役割ごとのモデルと effort を利用者が決め、設計に進めると言う)
+- 利用者待ち: なし
+- [x] 1. やり方を決める(完了条件: 役割ごとのモデルと effort を利用者が決め、設計に進めると言う)
+- [ ] 2. チームが新しいモデルと effort で始まる(依存: 1)(完了条件: skill `task-team-lead`・`task-team-se`・`task-team` の文が R1・R2 のとおりで、QA が承認し、既定のブランチに入って、この PC にインストールされている)
 
 ## ゴール
 
-task-team の役割ごとのモデルと effort を、Opus の high と Sonnet の high の分け方から、Opus の high と Opus の low の分け方に替えて役割で固定し、サブエージェントのモデルと effort も決める。
+task-team の役割ごとのモデルと effort を、Opus の high と Sonnet の high の分け方から、Opus の high と Opus の low の分け方に替えて役割で固定し、調べるサブエージェントは Sonnet の medium にする。
 
-範囲外: Fable を役割に割り当てること(利用者は、今のところ選択肢にならなそうと見ている)。
+範囲外: Fable を役割に割り当てること。task-team の外の会話のサブエージェント。
 
 ## 要件
 
-### R1 Sonnet の high を使わず、Opus の high と Opus の low で分ける
+### R1 役割のモデルと effort を、Opus の high と Opus の low で固定する
 
-- 要件: 役割ごとのモデルと effort を、Opus の high と Opus の low の2つで分け、役割で固定する。
+- 要件: PL・SE・QA は Opus の high、PG は Opus の low にし、途中で替えない。
 - 決定者: 利用者
-- なぜ: Opus 5.6 は low でも総合スコアが 59 というデータがあり、数字を単純に信用はしないが、版が上がって Sonnet も Opus もモデルが改善されたことは明らかだから。
+- なぜ: タスクをよく知らないまま難しさの高低を見積もるのは難しく、要件定義の間にタスクが膨らむことは日常的にあり、途中でモデルを替えると替えること自体に費用がかかる。だから、最初からコスパのよいモデルを役割に割り当てて替えないのがシンプルでよい。Opus 5.6 は low でも総合スコアが 59 で、数字を単純に信用はしないが、版が上がってモデルが改善されたことは明らか。
+- 受け入れ条件 R1-1: skill `task-team-lead` に、SE と QA を最新の Opus の high、PG を最新の Opus の low で開始し、利用者が頼まない限り替えないと書いてあり、QA を途中で替える手順がどの skill にも無い。
+- 受け入れ条件 R1-2: VS Code の中で開始するコマンドの effort が、役割に決めた effort になる。
 
-### R2 サブエージェントのモデルと effort を決める
+### R2 探す・読む・調べるサブエージェントを、Sonnet の medium にする
 
-- 要件: サブエージェントは、Sonnet の medium などの、役割より軽いモデルと effort で動かす(利用者の案。範囲は決まっていない問い)。
-- 決定者: 利用者
-- なぜ: 利用者は理由を言っていない。
-
-### 決まっていない問い
-
-- QA を、いつも Opus の high に固定するか、今の Sonnet の high に替える場面(設計レビューをしないタスク)で Opus の low に替えるか。
-- Sonnet の medium にするのは、探す・読む・調べるサブエージェントだけにし、SE が1人で進めるタスクで規則の文をレビューするサブエージェントは、QA の代わりなので QA と同じ Opus の high にするか。
+- 要件: task-team の役割が呼ぶ、探す・読む・調べるだけのサブエージェントは Sonnet の medium にする。レビューをするサブエージェントは Opus の high のままにする。Claude Code が Haiku に決めているものは変えない。
+- 決定者: Claude(利用者が、サブエージェントなら Sonnet の medium という案を出し、この範囲に同意した)
+- なぜ: 何も指定しないと、サブエージェントは呼んだ側と同じ Opus の high で動く。レビューの見逃しは既定のブランチに入る。
+- 受け入れ条件 R2-1: skill `task-team` に、上の3つの分け方が書いてある。
 
 ## 設計
 
 ### ADR
 
+- `docs/adr/0207-1-fixed-model-and-effort-by-role.md`(R1)
+- `docs/adr/0207-2-lookup-subagents-on-sonnet-medium.md`(R2)
+
 ### 置くファイルと名前・データ
 
-- 根拠の数字(2026-12-22 に読んだ):
-  - Artificial Analysis の Intelligence Index v5.1(総合スコア・1タスクの平均の費用・時間): Sonnet 5.6 の high は 54・$1.42・5.9分、Opus 5.6 の low は 59・$1.44・4.2分、medium は 59・$1.62・4.6分、high は 61・$2.20・5.7分。同じページの Terminal-Bench 4.1 は、Sonnet の high 57.1%、Opus の low 64.6%、medium 66.2%、high 67.7%(https://artificialanalysis.ai/models/comparisons/claude-opus-5-6-vs-claude-sonnet-5-6)。
-  - 公式の effort の手引きは、Opus 5.6 は medium から始め、品質が保てる所で low を使うよう勧める(https://platform.claude.com/docs/en/build-with-claude/effort)。
-  - Claude Code の手引きは、チームの仲間に Sonnet を勧める(https://code.claude.com/docs/en/costs)。
+変えるのは規則の文だけで、コードとテストは変えない。文は SE が書く。
 
-  - 同じ Artificial Analysis のページで、Sonnet 5.6 の medium は 49・$0.74・3.4分。
-  - サブエージェントは、モデルも effort も指定しなければ、親と同じモデルと effort で動く。Explore は、定額のプランでは Opus で動く。web-fetch と claude-code-guide は Haiku、statusline-setup は Sonnet と、定義で決まっている(https://code.claude.com/docs/en/sub-agents ・ https://code.claude.com/docs/en/model-config)。
-  - 今の規則で、呼ぶサブエージェントを名指ししているのは、skill `task-team-se` の、規則の文をレビューする1つだけで、モデルは指定していない。
+- `claude/skills/task-team-lead/SKILL.md`(R1)
+  - 目的「チームの数・モデル・追加の使用料で…」の見出しの ADR 番号 0170-2 を 0207-1 にする。
+  - 「SE と QA は最新の Opus の high、PG は最新の Sonnet の high で開始し…」の行を、次にする: 「SE と QA は最新の Opus の high、PG は最新の Opus の low で開始し、利用者が頼まない限り、途中で替えない。(ADR 0206-1・0207-1)」
+- `claude/skills/task-team-lead/vscode.md`(R1)
+  - 開始のコマンドの `--effort high` を `--effort <SKILL.md でその役割に決めた effort>` にする。
+  - `modelSettings` を確かめる行の「役割に決めたモデルのどれかの `effortLevel` が high でなければ」を「SE と QA に決めたモデルの `effortLevel` が high でなければ」にし、「そのモデルのチームの会話が high で動かない」を「PL・SE・QA の会話が high で動かない」にする。
+- `claude/skills/task-team-se/SKILL.md`(R1)
+  - 「1人で実装しないタスクは、設計を書き終えたら、設計レビューをするかを PL に通知し…」の行から、PL への通知を除く。通知は、PL が QA のモデルを替えるためだけのものだった(ADR 0174-5)。
+- `claude/skills/task-team/SKILL.md`(R2)
+  - 原則2 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、どちらも指定せずに呼ぶ。(ADR 0207-2)」
 
 ### 手順
+
+1. 上の文を書き、足す・直す規則の行を `ask_rule_line_meaning_in_fresh_sessions.py` で3つの新しいセッションに読ませ、答えた意味が書いた意図と合うまで直す(R1-1・R1-2・R2-1)。
+2. `git grep -n -E "Sonnet|sonnet|設計レビューをするかを" -- claude` で、役割に Sonnet を割り当てる文と、QA を替える手順が残っていないことを確かめる(R1-1)。
+3. 引数 `model: sonnet`・`effort: medium` でサブエージェントを1つ呼び、エラーなく動くことを確かめる(R2-1)。
+4. `python scripts/lint.py` と、small と medium のテストの全部を通す。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
+| 足すテストも消すテストも無い(コードを変えない) | - | - |
 
 ### サブタスクの前提
+
+- 規則の文だけの変更で、QA が承認した後のマージとインストールまでを、1つのサブタスクにする。
 
 ## 実装
 
