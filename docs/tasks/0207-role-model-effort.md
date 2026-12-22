@@ -104,13 +104,13 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 
 ### 設計レビュー
 
-- [x] R1 は「PG は Opus の low にし、途中で替えない」だが、ADR 0207-1 の理由3は、VS Code で PG の会話を開くと high で動くことを受け入れている。利用者がこの例外に同意したことが「要件」の節に無い。(R3 が足され、理由3が消えて、直った)
-- [ ] ADR 0207-1 が置き換える 0170-2 と、ADR 0207-3 が置き換える 0205-4 の状態を「置き換え済み」にすることが設計に無く、どちらも「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
-- [ ] `vscode.md` の開始のコマンドの行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
+- [x] R1 は「PG は Opus の low にし、途中で替えない」だが、ADR 0207-1 の理由3は、VS Code で PG の会話を開くと high で動くことを受け入れている。利用者がこの例外に同意したことが「要件」の節に無い。
+- [x] ADR 0207-1 は 0170-2 の全体を置き換えるが、0170-2 の状態を「置き換え済み(0207-1)」にすることが設計に無く、0170-2 は「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
+- [x] `vscode.md` の直す2行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
+- [x] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
 - [ ] R3-1: 会話が圧縮されると、mod は役割を見分けられず、PG も PL・SE・QA も既定の effort に戻る。`$.session.messages()` は、圧縮の後は要約と、その後のやり取りだけを返し、`Skill` を呼んだ記録を返さない(2.1.354 で、`task-team-pg` を読ませた会話を `/compact` してから `--resume` し、`toolUses` が空になることを 2026-12-22 に確かめた)。圧縮の後に skill の本文を渡すフック `reinject_team_skills_after_compact.py` は、`Skill` を呼び直さない。手順4の4通りにも、圧縮した会話が無い。
 - [ ] R3-1: 利用者が `/agent-config:task-team-lead` のように打って読ませた役割は見分けられず、その会話の effort は変わらない。この形では `toolUses` に `Skill` が出ない(同じく 2026-12-22 に確かめた)。R3-1 は「最後に読んだ役割の skill」で、読ませ方を分けていない。
 - [ ] R3-3: 利用者が選んだ effort が、覚えた最初の `e.effort` と同じだと、選び直したとみなされず、役割の effort で動く。例: 既定が medium の PG の会話は low で動くが、利用者が medium を選んでも low のまま。会話を開いて、最初の一言を送る前に選んだ effort も、最初の値として覚えられ、役割の effort に替わる。
 - [ ] `docs/specs/plugin.md` は、`hooks.json` が登録するものを、Python で動かすフックだけと書いている。`modules` に mod を足すことが、設計の置くファイルにも仕様にも無い(`task-team-se/SKILL.md` の、振る舞いを変えるときは設計のコミットで仕様を直す行)。足すテスト `medium_test_plugin_layout.py` は、この仕様を確かめるテスト。
-- [ ] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
 - [ ] Nit: 役割の effort が、skill `task-team-lead` の行と mod の表の2か所にあり、skill の行だけを変えたときに、mod の表も直すことに気づく手がかりが、skill の側に無い。
 - [ ] Nit: ADR 0207-3 の前提3が出典にした手引きのページには、`turn.step` で effort を差し替えられることは書かれていない。書いてあるのは、skill `plugin-authoring` の型の定義(`TurnStepInput`)。
