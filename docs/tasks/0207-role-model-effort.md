@@ -49,6 +49,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - `docs/adr/0207-1-fixed-model-and-effort-by-role.md`(R1)
 - `docs/adr/0207-2-lookup-subagents-on-sonnet-medium.md`(R2)
 - `docs/adr/0207-3-vscode-role-effort-by-mod.md`(R3)
+- 0170-2 の状態を「置き換え済み(0207-1)」、0205-4 の状態を「置き換え済み(0207-3)」にした。0174-5 は、置き換えたのが一部なので「採用」のまま。
 
 ### 置くファイルと名前・データ
 
@@ -58,12 +59,12 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
   - 目的「チームの数・モデル・追加の使用料で…」の見出しの ADR 番号 0170-2 を 0207-1 にする。
   - 「SE と QA は最新の Opus の high、PG は最新の Sonnet の high で開始し…」の行を、次にする: 「SE と QA は最新の Opus の high、PG は最新の Opus の low で開始し、利用者が頼まない限り、途中で替えない。(ADR 0206-1・0207-1)」
 - `claude/skills/task-team-lead/vscode.md`(R1)
-  - 開始のコマンドの `--effort high` を `--effort <SKILL.md でその役割に決めた effort>` にする。
-  - 最初のターンに確かめる行から、`modelSettings` の `effortLevel` を確かめて伝える所と「(ADR 0205-4)」を除き、権限モードを確かめる所だけを残す(R3。ADR 0207-3 の理由2)。
+  - 開始のコマンドの `--effort high` を `--effort <SKILL.md でその役割に決めた effort>` にし、行の末尾の ADR の番号に 0207-1 を足す。
+  - 最初のターンに確かめる行から、`modelSettings` の `effortLevel` を確かめて伝える所と「(ADR 0205-4)」を除き、権限モードを確かめる所だけを残す(R3。ADR 0207-3 の理由2)。行の末尾は「(ADR 0205-1)」になる。
 - `claude/skills/task-team-se/SKILL.md`(R1)
-  - 「1人で実装しないタスクは、設計を書き終えたら、設計レビューをするかを PL に通知し…」の行から、PL への通知を除く。通知は、PL が QA のモデルを替えるためだけのものだった(ADR 0174-5)。
+  - 「1人で実装しないタスクは、設計を書き終えたら、設計レビューをするかを PL に通知し…」の行から、PL への通知を除く。通知は、PL が QA のモデルを替えるためだけのものだった(ADR 0174-5)ので、行の末尾の ADR の番号から 0174-5 を除き、「(ADR 0170-1)」にする。
 - `claude/skills/task-team/SKILL.md`(R2)
-  - 原則2 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、どちらも指定せずに呼ぶ。(ADR 0207-2)」
+  - 原則1 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、どちらも指定せずに呼ぶ。(ADR 0207-2)」
 
 コード(PG が書く。R3):
 
@@ -103,7 +104,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 
 ### 設計レビュー
 
-- [ ] R1 は「PG は Opus の low にし、途中で替えない」だが、ADR 0207-1 の理由3は、VS Code で PG の会話を開くと high で動くことを受け入れている。利用者がこの例外に同意したことが「要件」の節に無い。
-- [ ] ADR 0207-1 は 0170-2 の全体を置き換えるが、0170-2 の状態を「置き換え済み(0207-1)」にすることが設計に無く、0170-2 は「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
-- [ ] `vscode.md` の直す2行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
-- [ ] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
+- [x] R1 は「PG は Opus の low にし、途中で替えない」だが、ADR 0207-1 の理由3は、VS Code で PG の会話を開くと high で動くことを受け入れている。利用者がこの例外に同意したことが「要件」の節に無い。
+- [x] ADR 0207-1 は 0170-2 の全体を置き換えるが、0170-2 の状態を「置き換え済み(0207-1)」にすることが設計に無く、0170-2 は「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
+- [x] `vscode.md` の直す2行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
+- [x] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
