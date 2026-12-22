@@ -14,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "claude" / "vscode-team-list"))
 import team_list
+import transcripts
 
 
 def ticket(status="実装中", waiting="- 利用者待ち: なし"):
@@ -70,58 +71,51 @@ class チケットの読み方(unittest.TestCase):
         self.assertEqual(self.read("../tasks/0200-x"), ("", ""))
 
 
-class 会話の記録の最終更新時刻(unittest.TestCase):
+class 会話の記録(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.projects = Path(folder.name)
 
-    def write(self, project: str, session_id: str, seconds: float) -> None:
-        path = self.projects / project / f"{session_id}.jsonl"
+    def write(self, name: str, seconds: float = 1_700_000_000) -> str:
+        path = self.projects / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}\n", encoding="utf-8")
         os.utime(path, (seconds, seconds))
+        return str(path)
 
-    def read(self, session_id: str):
-        return team_list.read_updated(session_id, self.projects)
+    def test_フォルダの下の記録を_会話のidから全部引く(self):
+        a = self.write("proj-a/abc-123.jsonl")
+        b = self.write("proj-b/abc-123.jsonl")
+        c = self.write("proj-b/def.jsonl")
+        self.write("proj-b/def.txt")
+        self.write("proj-b/sub/ghi.jsonl")
+        found = transcripts.find_transcripts(self.projects)
+        self.assertEqual({key: sorted(paths) for key, paths in found.items()}, {"abc-123": [a, b], "def": [c]})
 
-    def test_プロジェクトのフォルダの下の記録の最終更新時刻を_ミリ秒で返す(self):
-        self.write("proj-a", "abc-123", 1_700_000_000.5)
-        self.assertEqual(self.read("abc-123"), 1_700_000_000_500)
+    def test_フォルダが無ければ空(self):
+        self.assertEqual(transcripts.find_transcripts(self.projects / "no-such-folder"), {})
 
-    def test_いくつかのプロジェクトに同じ記録があれば_一番新しい時刻(self):
-        self.write("proj-a", "abc", 1_700_000_000)
-        self.write("proj-b", "abc", 1_700_000_100)
-        self.assertEqual(self.read("abc"), 1_700_000_100_000)
+    def test_最終更新時刻を_ミリ秒で返す_いくつかあれば一番新しい時刻(self):
+        a = self.write("proj-a/abc.jsonl", 1_700_000_000.5)
+        b = self.write("proj-b/abc.jsonl", 1_700_000_100)
+        self.assertEqual(team_list.read_updated([a]), 1_700_000_000_500)
+        self.assertEqual(team_list.read_updated([a, b]), 1_700_000_100_000)
 
-    def test_記録が無いか_プロジェクトのフォルダが無ければnull(self):
-        self.assertIsNone(self.read("none"))
-        self.assertIsNone(team_list.read_updated("none", self.projects / "no-such-folder"))
-
-    def test_sessionIdに区切りや記号があれば探さずnull(self):
-        self.write("proj-a", "abc", 1_700_000_000)
-        for bad in ("../proj-a/abc", "a*", "", "abc.jsonl\\x"):
-            with self.subTest(session_id=bad):
-                self.assertIsNone(self.read(bad))
+    def test_記録が無いか_読めなければnull(self):
+        self.assertIsNone(team_list.read_updated([]))
+        self.assertIsNone(team_list.read_updated([str(self.projects / "none.jsonl")]))
 
     def test_CLAUDE_CONFIG_DIRがあれば_その下のprojectsを読む(self):
-        config = self.projects / "config"
-        path = config / "projects" / "p" / "abc.jsonl"
-        path.parent.mkdir(parents=True)
-        path.write_text("{}\n", encoding="utf-8")
-        os.utime(path, (1_700_000_000, 1_700_000_000))
-        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(config)}):
-            self.assertEqual(team_list.read_updated("abc"), 1_700_000_000_000)
+        path = self.write("config/projects/p/abc.jsonl")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.projects / "config")}):
+            self.assertEqual(transcripts.find_transcripts(), {"abc": [path]})
 
     def test_CLAUDE_CONFIG_DIRが無ければ_ホームの下の_claudeのprojectsを読む(self):
-        home = self.projects / "home"
-        path = home / ".claude" / "projects" / "p" / "abc.jsonl"
-        path.parent.mkdir(parents=True)
-        path.write_text("{}\n", encoding="utf-8")
-        os.utime(path, (1_700_000_000, 1_700_000_000))
+        path = self.write("home/.claude/projects/p/abc.jsonl")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(Path, "home", return_value=home):
-            self.assertEqual(team_list.read_updated("abc"), 1_700_000_000_000)
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(Path, "home", return_value=self.projects / "home"):
+            self.assertEqual(transcripts.find_transcripts(), {"abc": [path]})
 
 
 if __name__ == "__main__":

@@ -32,12 +32,13 @@ VS Code の「チーム」の一覧が、会話が増えても打ち切られず
 
 ### 置くファイルと名前・データ
 
-- `claude/vscode-team-list/transcripts.py`(R1): `find_transcripts(projects: Path) -> dict[str, list[str]]`。`<projects>/*/*.jsonl` を1回だけ調べ、会話の id(拡張子を除いたファイル名)から、記録のパスの一覧を引く辞書を返す。フォルダが無ければ空。
+- `claude/vscode-team-list/transcripts.py`(R1): `find_transcripts(projects: Path) -> dict[str, list[str]]`。`<projects>/*/*.jsonl` を1回だけ調べ、会話の id(拡張子を除いたファイル名)から、記録のパスの一覧を引く辞書を返す。フォルダが無ければ空。`projects_dir` も `team_list.py` からここへ移す。
+- `install_team_list.py` の `SOURCES` と、その仕様に、`transcripts.py` を足す(R1)。拡張機能に入れるファイルを、名前で並べているため。
 - `team_list.py` の `read_updated` と `account.py` の `read_owner`(R1): 会話の id とフォルダの代わりに、記録のパスの一覧を受け取る。id をパスに組み込まなくなるので、id の記号の検査(`SESSION_ID`)は消す。
 
 ### 手順
 
-1. `team_list.py` の `main` で、`claude agents --json` を読んだ後に辞書を1回作り、`read_updated` と `read_owner` に渡す。(R1)
+1. `team_list.py` の `main` で、`claude agents --json` を読んだ後に辞書を1回作り(`main` の引数 `transcripts` で差し替えられる)、`read_updated` と `read_owner` に渡す。(R1)
 2. この PC で、全部の会話の `read_updated` と辞書を作る時間を測る。(R1-1)
 3. 同じ入力(会話の行・保存ファイル・アカウント)を、直す前と直した後のコードに渡し、出力を比べる。(R1-2)
 

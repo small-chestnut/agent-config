@@ -324,7 +324,7 @@ class 同じsessionIdの行(unittest.TestCase):
 
 class claudeが失敗したとき(unittest.TestCase):
     def run_main(self, run, argv=("team_list.py", ALPHA)):
-        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run, desktop=no_desktop, get_account=lambda: None), b"")
+        code, out, _ = helpers.run_main(lambda: team_list.main(list(argv), run=run, desktop=no_desktop, get_account=lambda: None, transcripts=dict), b"")
         return code, out
 
     def assert_error_line(self, run):
@@ -360,7 +360,7 @@ class プロセスの止まった会話(unittest.TestCase):
     def stored(self, id_, title, cli, cwd=ALPHA):
         return desktop_sessions.Record(id=id_, title=title, cwd=cwd, cli=cli, last=1)
 
-    def build(self, raws, desktop, read_updated=lambda session_id: team_list.read_updated(session_id, Path("none"))):
+    def build(self, raws, desktop, read_updated=team_list.no_updated):
         return team_list.build_tree(raws, "", no_ticket, read_updated, desktop=desktop_sessions.Desktop(list(desktop), set()))["nodes"]
 
     def test_動いていない保存ファイルの会話を_名前の規則どおりの場所に足し_点はidle(self):
@@ -380,7 +380,7 @@ class プロセスの止まった会話(unittest.TestCase):
 
     def test_まだ話しかけていない会話は_desktopのidでopenableが偽_updatedAtはnull(self):
         nodes = self.build([raw("alpha PL", "pl")], [self.stored("local_1", "消した後", None)],
-                           read_updated=lambda session_id: 5 if session_id == "pl" else team_list.read_updated(session_id, Path("none")))
+                           read_updated=lambda session_id: 5 if session_id == "pl" else None)
         row = find(nodes, "消した後")
         self.assertEqual((row["sessionId"], row["openable"], row["updatedAt"]), ("desktop:local_1", False, None))
         self.assertTrue(find(nodes, "alpha PL")["openable"])
@@ -463,7 +463,7 @@ class デスクトップアプリの左の一覧に無い会話の行(unittest.T
 class 出力のアカウント(unittest.TestCase):
     def run_main(self, run, get_account):
         code, out, _ = helpers.run_main(
-            lambda: team_list.main(["team_list.py"], run=run, desktop=no_desktop, get_account=get_account), b"")
+            lambda: team_list.main(["team_list.py"], run=run, desktop=no_desktop, get_account=get_account, transcripts=dict), b"")
         self.assertEqual(code, 0)
         return json.loads(out)
 
@@ -490,7 +490,7 @@ class 出力のアカウント(unittest.TestCase):
             return desktop_sessions.Desktop([], set())
 
         helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=desktop,
-                                                get_account=get_account), b"")
+                                                get_account=get_account, transcripts=dict), b"")
         self.assertEqual((len(reads), seen), (1, [ME]))
 
 
@@ -505,14 +505,14 @@ class 引数の差し替え(unittest.TestCase):
 
         agents = json.dumps([raw("alpha PL", "pl"), raw("雑談", "chat")])
         code, out, _ = helpers.run_main(
-            lambda: team_list.main(["team_list.py"], run=lambda a: (0, agents, ""), desktop=desktop, get_account=lambda: None), b"")
+            lambda: team_list.main(["team_list.py"], run=lambda a: (0, agents, ""), desktop=desktop, get_account=lambda: None, transcripts=dict), b"")
         self.assertEqual((code, calls), (0, [{"pl", "chat"}]))
         self.assertIn("止まった会話", [n["label"] for n in walk(json.loads(out)["nodes"])])
 
 
 class 引数(unittest.TestCase):
     def test_引数のフォルダが無くても動き_nodesを出す(self):
-        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=no_desktop, get_account=lambda: None), b"")
+        code, out, _ = helpers.run_main(lambda: team_list.main(["team_list.py"], run=lambda a: (0, "[]", ""), desktop=no_desktop, get_account=lambda: None, transcripts=dict), b"")
         self.assertEqual((code, json.loads(out)), (0, {"nodes": [], "tabs": {}, "account": "アカウントを読めません"}))
 
     def test_引数が多ければ使い方を標準エラーに出して終了コード2(self):
