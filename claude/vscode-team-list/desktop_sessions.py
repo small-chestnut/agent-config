@@ -2,7 +2,7 @@
 
 動いているデスクトップアプリのユーザーデータのフォルダの下の `claude-code-sessions/*/*/local_*.json` を読む。
 保存ファイルは公開された形式でなく、アプリの更新で変わりうるので、読めなければ何も足さない。
-仕様は docs/specs/team_list.py.md。(ADR 0203-1・0204-1)
+仕様は docs/specs/team_list.py.md。(ADR 0203-1・0204-1・0208-1)
 """
 import glob
 import json
@@ -28,26 +28,34 @@ POSIX_COMMAND = ["ps", "-axo", "command="]
 
 
 class Record(NamedTuple):
-    """保存ファイル1つ分の会話。cli は、話しかけた会話の記録の sessionId(消した後にまだ話しかけていなければ None)。"""
+    """保存ファイル1つ分の会話。cli は、話しかけた会話の記録の sessionId(消した後にまだ話しかけていなければ None)。
+    left は、会話を消す前の sessionId。"""
     id: str
     title: str
     cwd: str
     cli: str | None
     last: int
+    left: frozenset[str] = frozenset()
 
 
 class Store(NamedTuple):
-    """保存ファイルのフォルダ `claude-code-sessions/<account>/<org>/` 1つ分。"""
+    """保存ファイルのフォルダ `claude-code-sessions/<account>/<org>/` 1つ分。
+    archived は、動いている会話の id のうち、アーカイブした会話の保存ファイルにあるもの。
+    signed_in は、このフォルダのアプリが、このフォルダのアカウントと組織でログインしているか。"""
     account: str
     org: str
     records: list[Record]
+    archived: frozenset[str] = frozenset()
+    signed_in: bool = False
 
 
 class Desktop(NamedTuple):
     """records は、今のアカウントの会話(アカウントを読めなければ全部のフォルダから選んだ会話)。
-    others は、ほかのアカウントのフォルダの会話の cli(話しかけていない会話は含まない)。"""
+    others は、ほかのアカウントのフォルダの保存ファイルにある id。
+    hidden は、今のアカウントのフォルダの保存ファイルにあるが、アプリの左の一覧に出ていない id。どちらも records の cli を含まない。"""
     records: list[Record]
     others: set[str]
+    hidden: frozenset[str] = frozenset()
 
 
 NO_DESKTOP = Desktop([], set())  # 何も読めなかったとき・読まないときの値(中身は書き換えない)
@@ -73,6 +81,26 @@ def desktop_roots(run: Callable[[list[str]], str] = run_command) -> list[str]:
     return roots
 
 
+def signed_in_account(root: str) -> tuple[str, str] | None:
+    """root のアプリが最後にログインしたアカウントと組織。config.json を読めないか、どちらかが無ければ None。(ADR 0208-1)"""
+    try:
+        with open(os.path.join(root, "config.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        account, org = data["lastKnownAccountUuid"], data["lastActiveOrgUuid"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if isinstance(account, str) and account and isinstance(org, str) and org:
+        return account, org
+    return None
+
+
+def ids_of(data: dict) -> set[str]:
+    """保存ファイルの中身にある、今の会話と、会話を消す前の sessionId の全部。形の違う所は除く。"""
+    prior, left_at = data.get("priorCliSessionIds"), data.get("priorCliSessionLeftAt")
+    ids = [data.get("cliSessionId"), *(prior if isinstance(prior, list) else []), *(left_at if isinstance(left_at, dict) else [])]
+    return {i for i in ids if isinstance(i, str) and i}
+
+
 def record_of(id_: str, data: dict) -> Record | None:
     """保存ファイルの中身から Record を作る。cwd が無ければ None。"""
     cwd = data.get("cwd")
@@ -84,7 +112,7 @@ def record_of(id_: str, data: dict) -> Record | None:
         cli = None
     title, last = data.get("title"), data.get("lastActivityAt")
     return Record(id_, title if isinstance(title, str) else "", cwd, cli,
-                  last if isinstance(last, int) and not isinstance(last, bool) else 0)
+                  last if isinstance(last, int) and not isinstance(last, bool) else 0, frozenset(ids_of(data) - {cli}))
 
 
 def archived_ids(folder: str) -> set[str]:
@@ -97,33 +125,64 @@ def archived_ids(folder: str) -> set[str]:
         return set()
 
 
-def read_folder(folder: str) -> list[Record]:
-    """フォルダの、アーカイブしていない会話の Record。読めないファイルは飛ばす。"""
+def read_folder(folder: str) -> tuple[list[Record], list[str]]:
+    """フォルダの、アーカイブしていない会話の Record と、アーカイブした会話の保存ファイルのパス。読めないファイルは飛ばす。"""
     archived = archived_ids(folder)
-    records = []
+    records, archived_paths = [], []
     for path in sorted(glob.glob(os.path.join(glob.escape(folder), "local_*.json"))):
         id_ = os.path.basename(path)[:-len(".json")]
         if id_ in archived:
+            archived_paths.append(path)
             continue
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and data.get("isArchived") is not True and (record := record_of(id_, data)):
+        if not isinstance(data, dict):
+            continue
+        if data.get("isArchived") is True:
+            archived_paths.append(path)
+        elif record := record_of(id_, data):
             records.append(record)
-    return records
+    return records, archived_paths
 
 
-def read_stores(roots: list[str]) -> list[Store]:
-    """`<root>/claude-code-sessions/<account>/<org>/` のフォルダごとに、Store を返す。"""
-    stores = []
+def find_archived(paths: list[str], wanted: set[str]) -> frozenset[str]:
+    """アーカイブした会話の保存ファイル paths のどれかにある、wanted の id。読めないファイルは飛ばす。
+    アーカイブした会話は多く、全部を JSON として読むと遅いので、wanted の id を含むファイルだけを JSON として読む。"""
+    missing = {id_: id_.encode() for id_ in wanted}
+    for path in paths:
+        if not missing:
+            break
+        try:
+            content = Path(path).read_bytes()
+            if not any(id_ in content for id_ in missing.values()):
+                continue
+            data = json.loads(content)
+        except (OSError, ValueError):
+            continue
+        for id_ in ids_of(data) if isinstance(data, dict) else ():
+            missing.pop(id_, None)
+    return frozenset(wanted - missing.keys())
+
+
+def read_stores(roots: list[str], live_ids=frozenset()) -> list[Store]:
+    """`<root>/claude-code-sessions/<account>/<org>/` のフォルダごとに、Store を返す。live_ids は、動いている会話の id。"""
+    stores: list[Store] = []
+    archived_paths: list[list[str]] = []
     for root in roots:
+        signed_in = signed_in_account(root)
         pattern = os.path.join(glob.escape(root), "claude-code-sessions", "*", "*")
         for folder in sorted(glob.glob(pattern)):
             if os.path.isdir(folder):
-                stores.append(Store(Path(folder).parent.name, Path(folder).name, read_folder(folder)))
-    return stores
+                account, org = Path(folder).parent.name, Path(folder).name
+                records, paths = read_folder(folder)
+                stores.append(Store(account, org, records, signed_in=(account, org) == signed_in))
+                archived_paths.append(paths)
+    known = {id_ for store in stores for r in store.records for id_ in (r.cli, *r.left)}
+    wanted = set(live_ids) - known
+    return [store._replace(archived=find_archived(paths, wanted)) for store, paths in zip(stores, archived_paths, strict=True)]
 
 
 def choose(stores: list[list[Record]], live_ids) -> list[Record]:
@@ -135,24 +194,28 @@ def choose(stores: list[list[Record]], live_ids) -> list[Record]:
     return max(nonempty, key=lambda s: max(r.last for r in s)) if nonempty else []
 
 
+def saved_ids(stores: list[Store]) -> set[str]:
+    """stores の保存ファイルにある id の全部。"""
+    return {id_ for s in stores for ids in (s.archived, *((r.cli, *r.left) for r in s.records)) for id_ in ids if id_}
+
+
 def select_stores(stores: list[Store], account: Account | None, live_ids) -> Desktop:
-    """今のアカウントのフォルダだけに choose をかけたものを records に、ほかのフォルダの会話の cli を others にする。
-    account が None なら、全部のフォルダに choose をかけ、others は空。(ADR 0204-1)"""
+    """今のアカウントのフォルダのうち、ログインしているアプリのもの(無ければ全部)に choose をかけたものを records にし、
+    records の cli でない id を、今のアカウントのフォルダのものは hidden に、ほかのフォルダのものは others にする。
+    account が None なら、全部のフォルダから同じに選び、others と hidden は空。(ADR 0204-1・0208-1)"""
+    mine = [s for s in stores if account is None or (s.account, s.org) == (account.uuid, account.org)]
+    records = choose([s.records for s in [s for s in mine if s.signed_in] or mine], live_ids)
     if account is None:
-        return Desktop(choose([s.records for s in stores], live_ids), set())
-    mine: list[list[Record]] = []
-    others: set[str] = set()
-    for store in stores:
-        if (store.account, store.org) == (account.uuid, account.org):
-            mine.append(store.records)
-        else:
-            others.update(r.cli for r in store.records if r.cli)
-    return Desktop(choose(mine, live_ids), others)
+        return Desktop(records, set())
+    shown = {r.cli for r in records}
+    others = [s for s in stores if (s.account, s.org) != (account.uuid, account.org)]
+    return Desktop(records, saved_ids(others) - shown, frozenset(saved_ids(mine) - shown))
 
 
 def read_desktop(live_ids, account: Account | None, roots: Callable[[], list[str]] = desktop_roots) -> Desktop:
     """プロセスの止まった会話を含む、今のアカウントのデスクトップアプリの会話。どこで例外が出ても空。(R3-1)"""
     try:
-        return select_stores(read_stores(roots()), account, set(live_ids))
+        live = set(live_ids)
+        return select_stores(read_stores(roots(), live), account, live)
     except SHAPE_ERRORS:  # 保存ファイルの形はアプリの更新で変わりうるので、読めなくても一覧は出す
         return NO_DESKTOP

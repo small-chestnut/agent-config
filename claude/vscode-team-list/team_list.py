@@ -120,7 +120,7 @@ def no_owner(session_id: str) -> tuple[str, str] | None:
 
 def is_other_account(raw, desktop: Desktop, owner, account) -> bool:
     """`claude agents --json` の行が、今のアカウントでない会話か。(ADR 0204-1)
-    1. 今のアカウントのフォルダの会話の cli なら、今のアカウント。2. ほかのフォルダの会話の cli なら、ほかのアカウント。
+    1. 今のアカウントのフォルダの会話の cli なら、今のアカウント。2. ほかのフォルダの保存ファイルにある id なら、ほかのアカウント。
     3. 会話の記録の持ち主が今のアカウントと違えば、ほかのアカウント。4. ほかは、今のアカウント(分からない会話は出す)。"""
     session_id = raw.get("sessionId") if isinstance(raw, dict) else None
     if not isinstance(session_id, str) or session_id in {r.cli for r in desktop.records}:
@@ -256,12 +256,16 @@ def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, de
     開けなかったときに作られた空の会話の行は、出さない。リポジトリの見出しは、そのリポジトリの会話の updatedAt の最も新しいものが新しい順(無ければ後ろ、同じなら名前の順)。folder は、VS Code で開いた1つ目のフォルダ(無ければ空)で、順には使わない。
     read_ticket(task, base) は、チケットを探すフォルダ base(SE の cwd、無ければリポジトリのパス)から、
     (ステータス, 利用者待ち) を返す。read_updated(sessionId) は、会話の記録の最終更新時刻(ミリ秒。無ければ None)。
-    desktop は、デスクトップアプリの保存ファイルの会話(records)と、ほかのアカウントの会話の cli(others)で、records のうち動いていないものを足す。
+    desktop は、デスクトップアプリの保存ファイルの会話(records)と、ほかのアカウントの会話の id(others)で、records のうち動いていないものを足す。
     account が None でなければ、owner(sessionId)(会話の記録の持ち主 (accountUuid, organizationUuid)。分からなければ None)と desktop で、
-    ほかのアカウントの行を捨てる。"""
+    ほかのアカウントの行を捨てる。desktop の hidden(今のアカウントの、デスクトップアプリの左の一覧に出ていない会話の id)の行は、
+    ツリーに出さず、tabs にだけ、同じ名前の行がツリーに無ければ入れる。(ADR 0208-1)"""
     if account is not None:
         raws = [r for r in raws if not is_other_account(r, desktop, owner, account)]
-    prepared = prepare([*raws, *stopped_rows(desktop.records, raws)])
+    usable = prepare(raws)
+    hidden = [r for r in usable if r["sessionId"] in desktop.hidden]
+    shown = [r for r in usable if r["sessionId"] not in desktop.hidden]
+    prepared = prepare([*shown, *stopped_rows(desktop.records, raws)])
     updated = {raw["sessionId"]: read_updated(raw["sessionId"]) for raw in prepared}
     rows = [raw for raw in prepared if not is_empty_session(raw, updated[raw["sessionId"]])]
     repos = group_repos(rows)
@@ -279,7 +283,7 @@ def build_tree(raws: list, folder: str, read_ticket, read_updated=no_updated, de
         heading = tree.repo(key, repos[key], waiting[key])
         if heading:
             nodes.append(heading)
-    return {"nodes": nodes, "tabs": tab_folders(rows), "account": label(account)}
+    return {"nodes": nodes, "tabs": {**tab_folders(hidden), **tab_folders(rows)}, "account": label(account)}
 
 
 # ---- ファイルと claude への入出力 ----

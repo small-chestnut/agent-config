@@ -449,6 +449,17 @@ class ほかのアカウントの行(unittest.TestCase):
         self.assertEqual(got, ["止まった"])
 
 
+class デスクトップアプリの左の一覧に無い会話の行(unittest.TestCase):
+    """今のアカウントの保存ファイルにあるのに、左の一覧に出ていない会話(hidden)。(ADR 0208-1)"""
+
+    def test_hiddenの行はツリーに出ず_tabsには出る_同じタブの名前の行がツリーにあればそのcwdになる(self):
+        rows = [raw("終えた会話", "old-1", cwd=ALPHA), raw("雑談", "old-2", cwd=ALPHA), raw("雑談", "live", cwd=BETA)]
+        desktop = desktop_sessions.Desktop([], set(), frozenset({"old-1", "old-2"}))
+        built = team_list.build_tree(rows, "", no_ticket, desktop=desktop, account=ME)
+        self.assertEqual([n["sessionId"] for n in walk(built["nodes"]) if n["sessionId"]], ["live"])
+        self.assertEqual(built["tabs"], {"終えた会話": ALPHA, "雑談": BETA})
+
+
 class 出力のアカウント(unittest.TestCase):
     def run_main(self, run, get_account):
         code, out, _ = helpers.run_main(

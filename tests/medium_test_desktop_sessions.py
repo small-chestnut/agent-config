@@ -69,6 +69,37 @@ class 保存ファイル(unittest.TestCase):
         (store / "archived-sessions.idx").write_text("{", encoding="utf-8")
         self.assertEqual(self.ids(target.read_stores([str(self.root)])), [["local_ok"]])
 
+    def test_config_jsonのアカウントと組織が両方同じフォルダだけがsigned_in(self):
+        for account, org in (("a1", "o1"), ("a1", "o2"), ("a2", "o1")):
+            self.store(account, org)
+
+        def signed_in():
+            return [(s.account, s.org) for s in target.read_stores([str(self.root)]) if s.signed_in]
+
+        self.assertEqual(signed_in(), [])
+        config = self.root / "config.json"
+        config.write_text(json.dumps({"lastKnownAccountUuid": "a1", "lastActiveOrgUuid": "o1"}), encoding="utf-8")
+        self.assertEqual(signed_in(), [("a1", "o1")])
+        for broken in ("{", "[]", json.dumps({"lastKnownAccountUuid": "a1"}),
+                       json.dumps({"lastKnownAccountUuid": "a1", "lastActiveOrgUuid": 1})):
+            with self.subTest(config=broken):
+                config.write_text(broken, encoding="utf-8")
+                self.assertEqual(signed_in(), [])
+
+    def test_動いている会話のidが_アーカイブした会話のcliSessionIdか消す前のidにあればarchivedに入る(self):
+        store = self.store()
+        self.write(store, "local_live", cliSessionId="live", priorCliSessionIds=["live-left"])
+        self.write(store, "local_flag", cliSessionId="flag", isArchived=True)
+        self.write(store, "local_idx", cliSessionId="idx", priorCliSessionLeftAt={"idx-left": 1}, title="only-text")
+        self.write(store, "local_none", cliSessionId=None, priorCliSessionIds=["none-left"])
+        (store / "local_bad.json").write_text("{ idx", encoding="utf-8")
+        archived = {"v": 1, "archived": ["local_idx", "local_none", "local_bad", "local_missing"]}
+        (store / "archived-sessions.idx").write_text(json.dumps(archived), encoding="utf-8")
+        live_ids = {"live", "live-left", "flag", "idx", "idx-left", "none-left", "only-text", "unknown"}
+        (got,) = target.read_stores([str(self.root)], live_ids)
+        self.assertEqual([r.id for r in got.records], ["local_live"])
+        self.assertEqual(got.archived, {"flag", "idx", "idx-left", "none-left"})
+
     def test_無いフォルダでも例外を出さない(self):
         self.assertEqual(target.read_stores([str(self.root / "none")]), [])
         self.assertEqual(target.read_stores([]), [])
