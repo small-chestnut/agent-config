@@ -1,6 +1,6 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: 設計中
+ステータス: 設計レビュー中
 PC: Reo-Desktop
 
 ## 進捗
