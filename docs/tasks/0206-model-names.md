@@ -1,6 +1,6 @@
 # 0206-model-names モデルの指定から版を除く
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -79,3 +79,4 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 
 - [x] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
 - [x] 新しいテストの `shared_files()` を、設計の「import して集める」と違い、`importlib.util.spec_from_file_location` でパスから読み込んでいる。tests/ の下のほかのファイルを使うテストは、`sys.path.insert(0, str(Path(__file__).resolve().parent))` の後に import している(`tests/medium_test_build_plugin.py` の12〜13行目など。`tests/helpers.py` の冒頭の説明も同じ)ので、`python -m unittest tests/<ファイル>.py` で動かしても読める。同じ形にする。
+- [ ] Nit: 「設計の根拠」に足した事実のとおり、`opus` が指す版は入っている `claude` の版で変わる。このスクリプトが起動する、この PC の npm の `claude` は 2.1.325(npm の latest は 2.1.354)なので、マージしても `claude` を更新するまでは、既定のモデルは `claude-opus-5-5` になり、R1-2 の「最新の Opus で起動する」にならない。コードの直しは要らない。
