@@ -11,7 +11,6 @@
 - Artificial Analysis の Intelligence Index v5.1(9つの評価の重み付きの平均。2026-12-22 に読んだ)で、Sonnet 5.6 の high は 54・1タスク $1.42・5.9分、Opus 5.6 の low は 59・$1.44・4.2分、medium は 59・$1.62・4.6分、high は 61・$2.20・5.7分(https://artificialanalysis.ai/models/comparisons/claude-opus-5-6-vs-claude-sonnet-5-6)。
 - 同じページの Terminal-Bench 4.1 は、Sonnet 5.6 の high が 57.1%、Opus 5.6 の low が 64.6%、medium が 66.2%、high が 67.7%。
 - 公式の手引きは、Opus 5.6 を medium から始め、品質が保てる所で low を使うよう勧め(https://platform.claude.com/docs/en/build-with-claude/effort)、チームの仲間には Sonnet を勧めている(https://code.claude.com/docs/en/costs)。
-- VS Code で開いた会話の effort は、ユーザーの設定 `modelSettings` でモデルごとに1つに決まる(ADR 0205-4)。
 
 ## 決めたこと
 
@@ -30,4 +29,3 @@ SE と QA は最新の Opus の high、PG は最新の Opus の low で開始し
 
 1. 利用者しか知らない事情: タスクをよく知らないまま難しさの高低を見積もるのは難しく、要件定義の間にタスクが膨らむことは日常的にある。途中でモデルを替えると、替えること自体に費用がかかる。だから、最初からコスパのよいモデルを役割に割り当てて替えないのがシンプルでよい(2026-12-22)。
 2. 設計と規則の文の誤りは後の全部に広がり、QA の見逃しは既定のブランチに入るので、PL・SE・QA は high にする。PG は、SE が決めた設計に沿って書き、QA が見つけた誤りを直せる。
-3. VS Code で PG の会話を開くと、前提のとおり Opus の設定の high で動くが、費用が上がるだけで質は落ちないので、受け入れる。

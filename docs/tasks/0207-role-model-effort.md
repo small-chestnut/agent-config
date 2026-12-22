@@ -1,6 +1,6 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: 設計レビュー中
+ステータス: 設計中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,6 +8,7 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 役割ごとのモデルと effort を利用者が決め、設計に進めると言う)
 - [ ] 2. チームが新しいモデルと effort で始まる(依存: 1)(完了条件: skill `task-team-lead`・`task-team-se`・`task-team` の文が R1・R2 のとおりで、QA が承認し、既定のブランチに入って、この PC にインストールされている)
+- [ ] 3. VS Code で開いた PG の会話が low で動く(依存: 2)(完了条件: 利用者が VS Code でチームの会話を開き、記録の effort が PG は low、ほかの役割は high になっている)
 
 ## ゴール
 
@@ -32,44 +33,69 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - なぜ: 何も指定しないと、サブエージェントは呼んだ側と同じ Opus の high で動く。レビューの見逃しは既定のブランチに入る。
 - 受け入れ条件 R2-1: skill `task-team` に、上の3つの分け方が書いてある。
 
+### R3 VS Code で開いたチームの会話も、役割に決めた effort で動く
+
+- 要件: VS Code で PG の会話を開いても low で、PL・SE・QA の会話を開いても high で動く。
+- 決定者: 利用者
+- なぜ: 5.6 で Opus が改善され、low を使う価値がだいぶ出てきた。
+- 受け入れ条件 R3-1: `CLAUDE_CODE_ENTRYPOINT` が `claude-vscode` の会話で、最後に読んだ役割の skill が `task-team-pg` なら low、`task-team-lead`・`task-team-se`・`task-team-qa` なら high が、会話の記録の assistant の行の `effort` に出る。
+- 受け入れ条件 R3-2: 役割の skill を読んでいない会話・サブエージェント・VS Code でない会話の effort は変わらない。
+- 受け入れ条件 R3-3: 利用者が会話の途中で effort を選び直したら、選んだ effort で動く。
+
 ## 設計
 
 ### ADR
 
 - `docs/adr/0207-1-fixed-model-and-effort-by-role.md`(R1)
 - `docs/adr/0207-2-lookup-subagents-on-sonnet-medium.md`(R2)
+- `docs/adr/0207-3-vscode-role-effort-by-mod.md`(R3)
 
 ### 置くファイルと名前・データ
 
-変えるのは規則の文だけで、コードとテストは変えない。文は SE が書く。
+規則の文(SE が書く):
 
 - `claude/skills/task-team-lead/SKILL.md`(R1)
   - 目的「チームの数・モデル・追加の使用料で…」の見出しの ADR 番号 0170-2 を 0207-1 にする。
   - 「SE と QA は最新の Opus の high、PG は最新の Sonnet の high で開始し…」の行を、次にする: 「SE と QA は最新の Opus の high、PG は最新の Opus の low で開始し、利用者が頼まない限り、途中で替えない。(ADR 0206-1・0207-1)」
 - `claude/skills/task-team-lead/vscode.md`(R1)
   - 開始のコマンドの `--effort high` を `--effort <SKILL.md でその役割に決めた effort>` にする。
-  - `modelSettings` を確かめる行の「役割に決めたモデルのどれかの `effortLevel` が high でなければ」を「SE と QA に決めたモデルの `effortLevel` が high でなければ」にし、「そのモデルのチームの会話が high で動かない」を「PL・SE・QA の会話が high で動かない」にする。
+  - 最初のターンに確かめる行から、`modelSettings` の `effortLevel` を確かめて伝える所と「(ADR 0205-4)」を除き、権限モードを確かめる所だけを残す(R3。ADR 0207-3 の理由2)。
 - `claude/skills/task-team-se/SKILL.md`(R1)
   - 「1人で実装しないタスクは、設計を書き終えたら、設計レビューをするかを PL に通知し…」の行から、PL への通知を除く。通知は、PL が QA のモデルを替えるためだけのものだった(ADR 0174-5)。
 - `claude/skills/task-team/SKILL.md`(R2)
   - 原則2 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、どちらも指定せずに呼ぶ。(ADR 0207-2)」
+
+コード(PG が書く。R3):
+
+- `claude/hooks/keep_role_effort_in_vscode.ts`: mod の hooks module。`register` で `turn.step` に1つだけフックを置く。
+  - 役割の表: `task-team-lead`・`task-team-se`・`task-team-qa` は `high`、`task-team-pg` は `low`。表の上のコメントに、skill `task-team-lead` の開始の行と同じ値にすることと「ADR 0207-1・0207-3」を書く。
+  - `e.agentId` があるか、`$.env.get('CLAUDE_CODE_ENTRYPOINT')` が `claude-vscode` でなければ、そのまま `next(e)`。
+  - 会話を開いた後の最初の `e.effort` をモジュールの変数に覚え、今の `e.effort` がそれと違えば、利用者が選び直したとみなしてそのまま `next(e)`(R3-3)。
+  - `$.session.messages()` の `toolUses` で、`Skill` を呼んだもののうち、`:` の後ろの名前が表にある最後のものを役割とする。無ければそのまま `next(e)`。
+  - 役割があれば `next({ ...e, effort: <表の値> })`。`turn.step` は流れてくる応答を返すので、`async function*` と `yield*` で書く。
+- `claude/hooks/hooks.json`: `hooks` と並べて `"modules": ["./keep_role_effort_in_vscode.ts"]` を足す。
+- `docs/specs/keep_role_effort_in_vscode.ts.md`: 仕様(SE が書く。R3-1〜R3-3)。
+- `README.md`: 機能の一覧の「チーム」の表に、VS Code で開いたチームの会話を役割の effort で動かす行を1つ足す(SE が書く)。
+- PG が読む所: 上の mod の型は、skill `plugin-authoring` が示す `types/claude-code.d.ts` の `TurnStepInput`(22162 行から 22203 行)だけ。
 
 ### 手順
 
 1. 上の文を書き、足す・直す規則の行を `ask_rule_line_meaning_in_fresh_sessions.py` で3つの新しいセッションに読ませ、答えた意味が書いた意図と合うまで直す(R1-1・R1-2・R2-1)。
 2. `git grep -n -E "Sonnet|sonnet|設計レビューをするかを" -- claude` で、役割に Sonnet を割り当てる文と、QA を替える手順が残っていないことを確かめる(R1-1)。
 3. 引数 `model: sonnet`・`effort: medium` でサブエージェントを1つ呼び、エラーなく動くことを確かめる(R2-1)。
-4. `python scripts/lint.py` と、small と medium のテストの全部を通す。
+4. PG は `python scripts/build_plugin.py <出力先>` の後に `claude plugin validate <出力先>/plugin` を通し、`claude -p --plugin-dir <出力先>/plugin` で役割の skill を読ませた会話を、`CLAUDE_CODE_ENTRYPOINT=claude-vscode` を付けて `--resume` で開き直し、記録の `effort` を見る。PG と QA の2役割・skill を読んでいない会話・環境変数の無い再開の4通り(R3-1・R3-2)。R3-3 は、`claude plugin test` で、2回目の `turn.step` の `effort` を変えて確かめる(試すテストは残さない。GitHub Actions に `claude` が無く、毎回は走らせられない)。
+5. マージとインストールの後に、利用者に VS Code で PG と SE の会話を開いて一言送ってもらい、記録の `effort` を見る(R3-1)。
+6. `python scripts/lint.py` と、small と medium のテストの全部を通す。
 
 ### テスト一覧
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| 足すテストも消すテストも無い(コードを変えない) | - | - |
+| `medium_test_plugin_layout.py` の「hooks.json の全部の module は claude/hooks にあるファイルを指す」 | medium | R3-1 |
 
 ### サブタスクの前提
 
-- 規則の文だけの変更で、QA が承認した後のマージとインストールまでを、1つのサブタスクにする。
+- 2 と 3 は同じマージに入れる。3 は VS Code の画面でしか確かめられないので、分ける。
 
 ## 実装
 
