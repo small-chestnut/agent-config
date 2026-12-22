@@ -75,31 +75,27 @@ class read_owner(作業用のフォルダ):
     def write(self, lines, project="p1", session="s1"):
         folder = self.root / project
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{session}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path = folder / f"{session}.jsonl"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return [str(path)]
 
     @staticmethod
     def owner(account, org):
         return json.dumps({"type": "session-owner", "accountUuid": account, "organizationUuid": org, "sessionId": "s1"})
 
     def test_最後のsession_ownerの行のアカウントを返す(self):
-        self.write([self.owner("a1", "o1"), json.dumps({"type": "user", "message": "x"}), self.owner("a2", "o2")])
-        self.assertEqual(target.read_owner("s1", self.root), ("a2", "o2"))
+        paths = self.write([self.owner("a1", "o1"), json.dumps({"type": "user", "message": "x"}), self.owner("a2", "o2")])
+        self.assertEqual(target.read_owner(paths), ("a2", "o2"))
 
     def test_session_ownerを含まない行は_JSONとして読まない(self):
-        self.write(["これは JSON でない行", self.owner("a1", "o1"), "{壊れた"])
-        self.assertEqual(target.read_owner("s1", self.root), ("a1", "o1"))
+        paths = self.write(["これは JSON でない行", self.owner("a1", "o1"), "{壊れた"])
+        self.assertEqual(target.read_owner(paths), ("a1", "o1"))
 
     def test_session_ownerの行が無い_ファイルが無い_値が文字列でなければ_None(self):
-        self.write([json.dumps({"type": "user"})])
-        self.assertIsNone(target.read_owner("s1", self.root))
-        self.assertIsNone(target.read_owner("none", self.root))
-        self.write([self.owner("a1", None)], session="s2")
-        self.assertIsNone(target.read_owner("s2", self.root))
-
-    def test_記号を含むsessionIdは読まない(self):
-        self.write([self.owner("a1", "o1")], session="s1")
-        self.assertIsNone(target.read_owner("*", self.root))
-        self.assertIsNone(target.read_owner("../p1/s1", self.root))
+        self.assertIsNone(target.read_owner(self.write([json.dumps({"type": "user"})])))
+        self.assertIsNone(target.read_owner([]))
+        self.assertIsNone(target.read_owner([str(self.root / "none.jsonl")]))
+        self.assertIsNone(target.read_owner(self.write([self.owner("a1", None)], session="s2")))
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ class vsixの中身(unittest.TestCase):
         version, archive = self.build(files)
         self.assertEqual(sorted(archive.namelist()), sorted([
             "[Content_Types].xml", "extension.vsixmanifest", "extension/package.json",
-            "extension/extension.js", "extension/team_list.py", "extension/changed_files.py", "extension/emit_json.py",
+            "extension/extension.js", "extension/team_list.py", "extension/transcripts.py", "extension/changed_files.py", "extension/emit_json.py",
             "extension/desktop_sessions.py", "extension/account.py",
             "extension/resources/team.svg",
             "extension/resources/blank.svg"]))
