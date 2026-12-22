@@ -1,6 +1,6 @@
 # 0206-model-names モデルの指定から版を除く
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,8 +8,8 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 設計の節と ADR 0206-1 が書いてある)
 - [ ] 2. PL の手順のモデルの指定を、版を書かない形に直す(依存: 1)(完了条件: skill `task-team-lead` のモデルの2行に版が無い)
-- [ ] 3. 規則の1行を読ませるスクリプトの既定のモデルを、最新の Opus にする(依存: 1)(完了条件: 既定のモデルが `opus` で、仕様とテストが合っている)
-- [ ] 4. 配るファイルにモデルの版を書かないテストを足す(依存: 2・3)(完了条件: テストが通る)
+- [x] 3. 規則の1行を読ませるスクリプトの既定のモデルを、最新の Opus にする(依存: 1)(完了条件: 既定のモデルが `opus` で、仕様とテストが合っている)
+- [x] 4. 配るファイルにモデルの版を書かないテストを足す(依存: 2・3)(完了条件: テストが通る)
 
 ## ゴール
 
@@ -68,6 +68,13 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 ### サブタスクの前提
 
 ## 実装
+
+- スクリプトの既定のモデルを `opus` にした(`ask_rule_line_meaning_in_fresh_sessions.py` の `DEFAULT_MODEL`)。(R1-2)
+- 既存のテスト2つの値を `opus`・`sonnet` にした。(R1-2)
+- 新しいテスト `tests/test_shared_files_have_no_model_version.py` を足した。`shared_files()` は、`python -m unittest tests/<ファイル>.py` で動かしても読めるよう、import でなくパスから読み込む。(R1-3)
+- 実行: `python -m unittest tests/test_ask_rule_line_meaning_in_fresh_sessions.py tests/test_shared_files_have_no_model_version.py` が通る(12件)。`python -m unittest discover -s tests` が通る(215件)。`python scripts/lint.py` が通る。medium は CI に任せた。
+- 新しいテストは、SE が直す前の `task-team-lead` の `SKILL.md`(HEAD)に `opus-5`・`sonnet-5` が各2つあるので、そのコミットでは失敗する。直した後の作業コピーでは通る。
+- 設計の Nit(R1-3 の指す先)は SE の設計の文なので直していない。
 
 ## レビュー
 

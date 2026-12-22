@@ -12,7 +12,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 SESSIONS = 3
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "opus"  # 最新の Opus のエイリアス(ADR 0206-1)
 QUESTION = (
     "次の1行は、AI に守らせる規約の文書の1行です。この1行だけを読んで、次の4つに短く答えてください。"
     "1. 何をする規則か 2. 守っている例 3. 破っている例 4. 意味が1つに決まらない所"
