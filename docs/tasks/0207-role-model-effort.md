@@ -1,6 +1,6 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -119,6 +119,27 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
   - 答え(SE): フックは足さず、今のコードのままにする。Skill ツールで読むときも、読むと決める最初の応答は役割の決まる前で、打って読ませたときもそれに揃える。影響は会話ごとに1回の応答だけで、`prompt.submit` のフックと優先順位を足すほどではない。R3-1 と仕様に、最初の応答を除くことを書いた。
 
 ## 実装
+
+PG の分(手順の 4 と 6)。
+
+- 書いたもの: `claude/hooks/keep_role_effort_in_vscode.ts`、`claude/hooks/hooks.json` の `modules`、`tests/medium_test_plugin_layout.py` の2件。コミット 74422d4。
+- `python scripts/lint.py`: 成功。`python -m unittest discover -s tests -p "*test_*.py"`: 330 件成功。
+- `claude plugin validate`: 成功。型の警告を避けるため、バイト列への変換は `Uint8Array.fromBase64` でなく `atob` にした(推奨の `lib: es2023` に `fromBase64` が無い)。
+- 実際の claude 2.1.354 の `claude -p`、モデルは Sonnet、`Stop`・`Notification` のフックを外したビルドのコピー。記録の `effort`:
+
+| 条件 | 指定した `--effort` | 結果 |
+|---|---|---|
+| Skill ツールで PG を読んだ会話を VS Code で再開(R3-3 も) | high | low |
+| Skill ツールで PG を読んだ同じターンの次の応答 | high | low |
+| 打って QA を読んだ会話(最初のターンの応答 / 再開) | low | low(除く) / high |
+| `/compact` した PG の会話 | high | low |
+| 記録が 12.8 MB で 4 MiB を超える1行がある PG の会話 | high | low |
+| skill を読んでいない会話 | medium | medium |
+| 環境変数の無い再開 | high | high |
+| PG の会話のサブエージェント(本体 / サブエージェント) | high | low / high |
+| 1つのプロセスで打って PG を読む → 次の入力 → `/clear` の後 | high | high(除く) → low → high |
+
+- 確かめていないもの: VS Code の拡張機能での動き(手順の 5)。
 
 ## レビュー
 
