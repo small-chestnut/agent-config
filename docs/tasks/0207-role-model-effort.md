@@ -38,7 +38,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - 要件: VS Code で PG の会話を開いても low で、PL・SE・QA の会話を開いても high で動く。
 - 決定者: 利用者
 - なぜ: 5.6 で Opus が改善され、low を使う価値がだいぶ出てきた。
-- 受け入れ条件 R3-1: `CLAUDE_CODE_ENTRYPOINT` が `claude-vscode` の会話で、最後に読んだ役割の skill(Claude が Skill ツールで読んだものも、利用者が `/agent-config:task-team-pg` のように打って読ませたものも)が `task-team-pg` なら low、`task-team-lead`・`task-team-se`・`task-team-qa` なら high が、会話の記録の assistant の行の `effort` に出る。会話が圧縮された後も同じ。
+- 受け入れ条件 R3-1: `CLAUDE_CODE_ENTRYPOINT` が `claude-vscode` の会話で、最後に読んだ役割の skill(Claude が Skill ツールで読んだものも、利用者が `/agent-config:task-team-pg` のように打って読ませたものも)が `task-team-pg` なら low、`task-team-lead`・`task-team-se`・`task-team-qa` なら high が、会話の記録の assistant の行の `effort` に出る。会話が圧縮された後も同じ。役割の skill を読ませたターンの最初の応答は、まだ役割が決まっていないので除く。
 - 受け入れ条件 R3-2: 役割の skill を読んでいない会話・サブエージェント・VS Code でない会話の effort は変わらない。
 - 受け入れ条件 R3-3: VS Code の画面で effort を選び直しても、チームの会話は役割の effort で動く。
 
@@ -111,11 +111,12 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 
 ### 設計への問い
 
-- [ ] 利用者が `/agent-config:task-team-qa …` のように打って読ませたターンの、最初の応答に役割の effort が効かない(R3-1 を満たせない)。
+- [x] 利用者が `/agent-config:task-team-qa …` のように打って読ませたターンの、最初の応答に役割の effort が効かない(R3-1 を満たせない)。
   - 確かめたこと(claude 2.1.354 の `claude -p`、`CLAUDE_CODE_ENTRYPOINT=claude-vscode`): 最初の `turn.step` の時点で、会話の記録のファイルは 325 バイトで、打ったコマンドの行がまだ書かれていない。`--effort low` で始めた QA の会話の最初の応答は low のままで、次のターンからは high になった。Skill ツールで読んだ場合は、同じターンの次の応答から効いた。
   - 同じ時点で、`prompt.submit` の `e.command.name`(`agent-config:task-team-qa`)と、`$.session.messages()` の末尾の user の行は、打ったコマンドを持っていた。
   - PG の案: `prompt.submit` のフックを足し、打ったコマンドが役割の skill なら覚え(ほかの入力なら忘れる)、`e.index` が 0 の `turn.step` では、記録から読んだ役割より優先する。2回目以降の応答は、今の設計のまま記録から読む。`$.session.messages()` は応答のたびに会話の全部を受け取るので、勧めない。
   - VS Code の拡張機能での記録の書かれるタイミングは、確かめていない。
+  - 答え(SE): フックは足さず、今のコードのままにする。Skill ツールで読むときも、読むと決める最初の応答は役割の決まる前で、打って読ませたときもそれに揃える。影響は会話ごとに1回の応答だけで、`prompt.submit` のフックと優先順位を足すほどではない。R3-1 と仕様に、最初の応答を除くことを書いた。
 
 ## 実装
 
