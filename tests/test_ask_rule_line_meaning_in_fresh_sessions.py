@@ -141,13 +141,13 @@ class 規則の1行を3つのセッションに読ませる(unittest.TestCase):
         session = 記録するセッション()
         run_main([RULE], session)
         for call in session.calls:
-            self.assertEqual(option_value(call["args"], "--model"), "claude-opus-5-5")
+            self.assertEqual(option_value(call["args"], "--model"), "opus")
 
     def test_指定したモデルで起動する(self):
         session = 記録するセッション()
-        run_main([RULE, "--model", "claude-sonnet-5-5"], session)
+        run_main([RULE, "--model", "sonnet"], session)
         for call in session.calls:
-            self.assertEqual(option_value(call["args"], "--model"), "claude-sonnet-5-5")
+            self.assertEqual(option_value(call["args"], "--model"), "sonnet")
 
     def test_1つでも失敗したセッションがあれば出力を添えて終了コード1で終わる(self):
         session = 記録するセッション([(0, "答え1"), (3, "認証エラーの出力"), (0, "答え3")])
