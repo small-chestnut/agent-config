@@ -1,13 +1,13 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: 設計レビュー済み
+ステータス: 実装中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 役割ごとのモデルと effort を利用者が決め、設計に進めると言う)
-- [ ] 2. チームが新しいモデルと effort で始まる(依存: 1)(完了条件: skill `task-team-lead`・`task-team-se`・`task-team` の文が R1・R2 のとおりで、QA が承認し、既定のブランチに入って、この PC にインストールされている)
+- [/] 2. チームが新しいモデルと effort で始まる(依存: 1)(完了条件: skill `task-team-lead`・`task-team-se`・`task-team` の文が R1・R2 のとおりで、QA が承認し、既定のブランチに入って、この PC にインストールされている)
 - [ ] 3. VS Code で開いた PG の会話が low で動く(依存: 2)(完了条件: 利用者が VS Code でチームの会話を開き、記録の effort が PG は low、ほかの役割は high になっている)
 
 ## ゴール
@@ -71,7 +71,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - `claude/skills/task-team-se/SKILL.md`(R1)
   - 「1人で実装しないタスクは、設計を書き終えたら、設計レビューをするかを PL に通知し…」の行から、PL への通知を除く。通知は、PL が QA のモデルを替えるためだけのものだった(ADR 0174-5)ので、行の末尾の ADR の番号から 0174-5 を除き、「(ADR 0170-1)」にする。
 - `claude/skills/task-team/SKILL.md`(R2)
-  - 原則1 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、どちらも指定せずに呼ぶ。(ADR 0207-2)」
+  - 原則1 の終わりに、目的「サブエージェントの使用量で、利用者のお金が膨らまず、成果物の質も落ちない」を足し、その下に規則を置く: 「探す・読む・調べるだけのサブエージェントは、Agent の引数の `model` を `sonnet`、`effort` を `medium` にして呼び、レビューをするサブエージェントと、`web-fetch`・`claude-code-guide` は、`model` も `effort` も指定せずに呼ぶ。(ADR 0207-2)」
 
 コード(PG が書く。R3):
 
@@ -81,6 +81,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
   - 役割は、会話の記録のファイル(`(await $.session.info()).transcriptPath`)から読む。`$.session.messages()` は、圧縮の前のやり取りを返さないので使わない。記録は消えずに後ろに足されるので、圧縮の後も前の行が残る。
     - 役割とする行は2つ: `type` が `assistant` で、`message.content` に `name` が `Skill` の `tool_use` があり、`input.skill` の `:` の後ろの名前が表にある行と、`type` が `user` で、文字列の `message.content` に `<command-name>/<プラグインの名前と : は有っても無くてもよい><表にある名前></command-name>` がある行。最後のものを役割とする。無ければそのまま `next(e)`。
     - `$.fs.read` は、4 MiB を超える答えを拒む(15 MB の記録で確かめた)。読み終えたバイトの位置を変数に覚え、応答ごとに、そこからファイルの終わりまでを、`offset` と `length`(4 MiB まで)で分けて読む。読んだうち最後の改行までを扱い、位置をそこまで進める。4 MiB の中に改行が無い行は飛ばす。`task-team-` を含まない行は JSON として読まない。
+    - 記録のパスも一緒に覚え、応答のときに、パスが覚えたものと違うか、ファイルが覚えた位置より短ければ、位置を 0、役割を無しに戻して、先頭から読み直す(`/clear` で記録のファイルが替わっても、前の役割を引き継がないため。R3-2)。
   - 役割があれば `next({ ...e, effort: <表の値> })`。`turn.step` は流れてくる応答を返すので、`async function*` と `yield*` で書く。
 - `docs/specs/plugin.md`: `hooks.json` が mod も登録することを足した(SE が書いた)。
 - `claude/hooks/hooks.json`: `hooks` と並べて `"modules": ["./keep_role_effort_in_vscode.ts"]` を足す。
