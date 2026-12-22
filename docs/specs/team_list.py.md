@@ -8,12 +8,15 @@
 - `cwd` か `sessionId` の無い行は捨てる。引数のフォルダの外の行も捨てない。(ADR 0200-2)
 - `claude agents --json` の行(動いている会話)に、デスクトップアプリの保存ファイルの会話のうち、プロセスの止まったものを足す。(ADR 0203-1)
   - 保存ファイルは、動いているプロセスのコマンドラインの `--user-data-dir=<値>` のフォルダの下の `claude-code-sessions/*/*/local_*.json`。同じフォルダの `archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない。
-  - 出すのは、`claude-code-sessions/<accountUuid>/<organizationUuid>/` のうち、今のアカウント(下の「アカウント」)のフォルダの会話。そのうち、`claude agents --json` の `sessionId` を `cliSessionId` に持つ会話のあるフォルダの会話。そのフォルダが無ければ、`lastActivityAt` の最も新しい会話のある1つのフォルダの会話。今のアカウントを読めなければ、全部のフォルダから同じに選ぶ。(ADR 0203-1・0204-1)
+  - 出すのは、`claude-code-sessions/<accountUuid>/<organizationUuid>/` のうち、今のアカウント(下の「アカウント」)のフォルダの会話。今のアカウントを読めなければ、全部のフォルダの会話。そのうち、次の順でフォルダを選ぶ。(ADR 0203-1・0204-1・0208-1)
+    1. ログインしているアプリのフォルダがあれば、それだけに絞る。ログインしているアプリのフォルダは、ユーザーデータのフォルダの `config.json` の `lastKnownAccountUuid` と `lastActiveOrgUuid` の組が、`<accountUuid>` と `<organizationUuid>` の組と同じもの。無いか、`config.json` を読めなければ、絞らない。
+    2. 残ったフォルダのうち、`claude agents --json` の `sessionId` を `cliSessionId` に持つ会話のあるフォルダを全部。無ければ、`lastActivityAt` の最も新しい会話のある1つのフォルダ。
+  - `claude agents --json` の行のうち、`sessionId` が、今のアカウントのフォルダのどれかの保存ファイルにあり、上で出すと決めた会話の `cliSessionId` でないもの(アーカイブした会話・会話を消す前の id・選ばなかったフォルダの会話)は、ツリーに出さない。今のアカウントを読めなければ、出す。保存ファイルにある id は、`cliSessionId` と、会話を消す前の id(`priorCliSessionIds` の要素と `priorCliSessionLeftAt` のキーのうち、その会話の `cliSessionId` でないもの)。アーカイブした会話は、`cliSessionId` だけを読む。(ADR 0208-1)
   - 足す行は、`cliSessionId` が `claude agents --json` に無い会話で、名前は `title`、状態は `idle`。会話を消した後にまだ話しかけていない会話(`cliSessionId` が無いか `priorCliSessionLeftAt` にある)は、`sessionId` を `desktop:local_<id>` にし、ノードの `openable` を偽にする。
   - 保存ファイルが無い・読めない・形が違うときは、足さずに、`claude agents --json` の行だけで出す。
 - アカウント: 今のアカウントは、`CLAUDE_CONFIG_DIR` があればその下の、無ければ `~` の下の `.claude.json` の `oauthAccount` の `accountUuid` と `organizationUuid` の組(VS Code の Claude と CLI のログイン)。`claude agents --json` の行のうち、ほかのアカウントの行を捨てる。行のアカウントは、次の順で決める。今のアカウントを読めなければ、捨てない。(ADR 0204-1)
   1. `sessionId` が、上で出すと決めた今のアカウントのフォルダの会話の `cliSessionId` なら、今のアカウント。
-  2. 1でなく、ほかのアカウントのフォルダの会話の `cliSessionId` なら、ほかのアカウント。
+  2. 1でなく、ほかのアカウントのフォルダの保存ファイルにある id(アーカイブした会話と、会話を消す前の id も。上と同じ)なら、ほかのアカウント。
   3. 1・2でなく、会話の記録 `projects/*/<sessionId>.jsonl` の、`type` が `session-owner` の最後の行の `accountUuid` と `organizationUuid` の組が、今のアカウントと違えば、ほかのアカウント。
   4. ほかは、今のアカウント。
 - 同じ `sessionId` の行が複数あれば、`kind` が `interactive` の行を残す。無ければ最初の行を残す。
@@ -31,7 +34,7 @@
 - 前に出ている会話のセッションの行を、一覧で選ばれた色にする。
 - 説明は、SE の行が「ピン留め済み」の下で、そのリポジトリの PL が1つなら「<PL の名前> の下」、ほかの行と見出しは空の文字列。状態は点で示す。(ADR 0201-3)
 - ツールチップは、会話の行がその名前で、SE の行で利用者待ちがあれば「利用者待ち: <文>」の行を、`kind` が `background` の行には「バックグラウンドで動いています。PL が止めるまで、会話の画面からは送れません」の行を足したもの(ADR 0197-1)。見出しは空の文字列。
-- 出力の `tabs` は、重複を除いた全部の会話の行(どのリポジトリも)の、会話のタブの名前から `cwd` を引く辞書。タブの名前は、行の名前が25文字以下ならそのまま、ほかは先頭の24文字に「…」を付けたもの。名前の無い行は入れない。同じタブの名前に違う `cwd` の行が2つ以上あれば、値は null。`error` のときは出さない。(ADR 0201-2)
+- 出力の `tabs` は、重複を除いた全部の会話の行(どのリポジトリも)の、会話のタブの名前から `cwd` を引く辞書。タブの名前は、行の名前が25文字以下ならそのまま、ほかは先頭の24文字に「…」を付けたもの。名前の無い行は入れない。同じタブの名前に違う `cwd` の行が2つ以上あれば、値は null。今のアカウントの会話でツリーに出さない行(アーカイブした会話など)も、ツリーに出す行に同じタブの名前が無ければ入れる。(ADR 0208-1)`error` のときは出さない。(ADR 0201-2)
 - 名前の無い会話の行のラベルは、`sessionId` の先頭8文字。
 - `claude` が無い・動かせない・30 秒で終わらない・終了コードが 0 でない・出力が JSON の配列でないときは、`{"error": "<1行の理由>"}` を出し、終了コード 0 で終わる。(一覧に理由を出すため)
 

@@ -1,7 +1,101 @@
 # 0208-extra-sessions VS Code の「チーム」の一覧に、デスクトップアプリに無い会話まで出る
 
-ステータス: 未着手
+ステータス: 設計レビュー中
+PC: Reo-Desktop
+
+## 進捗
+
+- 利用者待ち: なし
+- [x] 1. 余分な会話が出る原因を突き止め、直し方を決める(完了条件: 画像の余分な行の出どころが、保存ファイルか動いているプロセスで説明できる)
+- [ ] 2. 「チーム」の一覧から、デスクトップアプリに無い会話が消える(依存: 1)(完了条件: この PC で、一覧の会話が R1〜R3 の受け入れ条件に合う)
 
 ## ゴール
 
 VS Code の「チーム」の一覧に出る会話が、デスクトップアプリの左のセッション一覧と同じになる。
+
+範囲外: 一覧の並びと見出しの分け方。
+
+## 要件
+
+### R1 別のアプリのフォルダに残った古い会話を出さない
+
+- 要件: デスクトップアプリを2つ動かしているとき、今のアカウントでログインしていない方のアプリのフォルダに残った、今のアカウントの会話を、一覧に出さない。
+- 決定者: Claude
+- なぜ: 利用者が、一覧にデスクトップアプリの左の一覧より多い会話が出ると伝えた。画像の「週次調査」「記憶診断」などは、会社のアカウントでログインしているアプリのフォルダに残った、個人のアカウントの古い会話だった。
+- 受け入れ条件 R1-1: 今のアカウントでログインしているアプリがあれば、一覧に足す止まった会話は、そのアプリのフォルダの会話だけ。
+- 受け入れ条件 R1-2: `config.json` を読めないか、今のアカウントでログインしているアプリが無ければ、今までの選び方で出す。
+
+### R2 アーカイブした会話を、動いていても出さない
+
+- 要件: デスクトップアプリの保存ファイルにあるのに左の一覧に出ていない会話(アーカイブした会話・会話を消す前の id・別のアプリに残った会話)は、プロセスが動いていても一覧に出さない。ほかのアカウントの、アーカイブした会話も同じ。
+- 決定者: Claude
+- なぜ: R1 と同じ。0207 の PG と QA は、アーカイブした後も VS Code がプロセスを動かし続けたので、一覧に残っていた。
+- 受け入れ条件 R2-1: アーカイブした会話が `claude agents --json` にあっても、一覧の行に出ない。
+- 受け入れ条件 R2-2: 会話を消す前の id が `claude agents --json` にあっても、一覧の行に出ない。
+- 受け入れ条件 R2-3: ほかのアカウントのアーカイブした会話が `claude agents --json` にあっても、一覧の行にも `tabs` にも出ない。
+
+### R3 今できていることを減らさない
+
+- 要件: VS Code やターミナルで始めた会話は今までどおり一覧に出し、アーカイブした会話のタブを前に出したときも、そのフォルダを見張れる。
+- 決定者: Claude
+- なぜ: VS Code の環境は、デスクトップアプリの機能と使い勝手を一切落とさない(ADR 0201-5)。
+- 受け入れ条件 R3-1: 保存ファイルのどこにも無い会話は、一覧の行に出る。
+- 受け入れ条件 R3-2: 今のアカウントのアーカイブした会話は、行に出なくても `tabs` にある。同じタブの名前の行が一覧にあれば、その行の `cwd` になる。
+
+### 分けたタスク
+
+### 決まっていない問い
+
+## 設計
+
+### ADR
+
+- `docs/adr/0208-1-team-list-only-signed-in-sidebar.md`(R1・R2・R3-1)
+
+### 置くファイルと名前・データ
+
+どれも `claude/vscode-team-list/` の既にあるファイルを直す。新しいファイルは無い。仕様は `docs/specs/team_list.py.md` を直した(R1・R2・R3)。
+
+`desktop_sessions.py`(全体を読む)
+
+- `Record` に、`left: frozenset[str] = frozenset()` を足す。会話を消す前の id で、`priorCliSessionIds`(文字列の配列)の要素と `priorCliSessionLeftAt`(辞書)のキーを合わせ、その保存ファイルの `cliSessionId` を除いたもの。形が違えば空。`record_of` が作る。(R2-2)
+- `Store` に、`archived: frozenset[str] = frozenset()`(アーカイブした会話の `cliSessionId`)と、`signed_in: bool = False`(そのフォルダのアプリが、そのフォルダのアカウントと組織でログインしているか)を足す。(R1-1・R2-1)
+- `Desktop` に、`hidden: frozenset[str] = frozenset()`(今のアカウントのフォルダの保存ファイルにあるが、`records` の `cli` でない id)を足す。`others` は、ほかのアカウントのフォルダの保存ファイルにある id の全部(`cli`・`left`・`archived`)から、`records` の `cli` を除いたものにする。(R2)
+- `signed_in_account(root) -> tuple[str, str] | None` を足す。`<root>/config.json` の `lastKnownAccountUuid` と `lastActiveOrgUuid`。無い・読めない・JSON でない・どちらかが空でない文字列でないときは None。(R1-1・R1-2。ADR 0208-1 の番号はここに付ける)
+- `archived_cli(path) -> str | None` を足す。アーカイブした会話は 2,000 件を超え、一覧は5秒ごとに読むので、先頭の 4096 バイトだけを読み、`"cliSessionId"` の値を正規表現で取る。そこに無ければ、ファイルの全部を JSON として読む。読めなければ None。(R2-1)
+- `read_folder` は、アーカイブしていない会話の Record と、アーカイブした会話(`archived-sessions.idx` にあるか `isArchived` が真)の `cliSessionId` の両方を返す。
+- `select_stores`: 今のアカウントのフォルダ(`account` が None なら全部)のうち `signed_in` のものがあればそれだけに、無ければ全部に `choose` をかけて `records` にする。`account` が None なら `others` と `hidden` は空。`choose` は変えない。
+
+`team_list.py` の `is_other_account`・`tab_folders`・`build_tree`
+
+- `is_other_account` は変えない(`others` に入る id が増えることで R2-3 を満たす)。
+- `build_tree`: ほかのアカウントの行を捨てた後、`sessionId` が `desktop.hidden` にある行を、ツリーに出す行から分ける。`tabs` は、分けた行を `prepare` して `tab_folders` にかけた辞書に、ツリーに出す行の辞書を上書きしたもの。`build_tree` の説明の文に `hidden` を足す。(R2-1・R2-2・R3-2)
+
+### 手順
+
+1. テストを先に書き、`desktop_sessions.py`、`team_list.py` の順に直す。
+2. lint と、`tests/test_desktop_sessions.py`・`tests/test_team_list.py`・`tests/medium_test_desktop_sessions.py`・`tests/medium_test_team_list.py` を走らせる。
+3. この PC で `python claude/vscode-team-list/team_list.py` を走らせ、会話の行の `sessionId` を集めて確かめる。(R1-1・R2-1・R3-1)
+   - 名前が「週次調査」「記憶診断」で始まる行が無い。
+   - 行の `sessionId` が、`%APPDATA%\Claude\claude-code-sessions\03e7cd44-5d97-4efb-a0d4-44f384648c09\678dcb75-1560-48a1-ab42-f7fcd4c272cd` のアーカイブしていない会話の全部と同じで、ほかにあるのは、保存ファイルのどこにも無い会話だけ。
+
+### テスト一覧
+
+残すテスト。今あるテストで消すものは無い。
+
+| テスト名 | テストサイズ | 受け入れ条件 |
+|---|---|---|
+| select_stores: ログインしているアプリのフォルダがあれば、動いている会話がほかのフォルダにもあっても、そのフォルダだけを records にし、ほかを hidden にする | small | R1-1・R2 |
+| select_stores: ログインしているアプリのフォルダが無ければ、動いている会話のあるフォルダを選ぶ | small | R1-2(今ある「今のアカウントのフォルダの中で_動いている会話のあるフォルダを選ぶ」で足りれば足さない) |
+| select_stores: アーカイブした会話と、消す前の id が、今のアカウントなら hidden、ほかのアカウントなら others に入り、records の cli はどちらにも入らない | small | R2-1・R2-2・R2-3 |
+| record_of: 消す前の id を left に集め、今の cliSessionId は入れない | small | R2-2 |
+| build_tree: hidden の行はツリーに出ず、tabs には出る。同じタブの名前の行がツリーにあれば、その cwd になる | small | R2-1・R3-2 |
+| build_tree: 保存ファイルに無い行は出る | small | R3-1(今ある「ほかのアカウントのフォルダの会話は捨て_…」の「不明」の行で足りれば足さない) |
+| read_stores: config.json のアカウントと組織が両方同じフォルダだけが signed_in。config.json が無い・壊れているなら全部 False | medium | R1-1・R1-2 |
+| read_stores: idx と isArchived のアーカイブした会話の cliSessionId を archived に集める。先頭の 4096 バイトより後ろにあっても読む | medium | R2-1 |
+
+### サブタスクの前提
+
+## 実装
+
+## レビュー
