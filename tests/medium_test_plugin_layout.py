@@ -51,6 +51,26 @@ class プラグインの形(unittest.TestCase):
                 self.assertIsNotNone(match, "コマンドが ${CLAUDE_PLUGIN_ROOT}/hooks/<ファイル> を指していない")
                 self.assertTrue((PLUGIN / "hooks" / match[1]).is_file())
 
+    def test_hooks_jsonの全部のmoduleは_claude_hooksにあるファイルを指す(self):
+        modules = read_json(PLUGIN / "hooks" / "hooks.json").get("modules", [])
+        self.assertTrue(modules)
+        for module in modules:
+            with self.subTest(module=module):
+                path = (PLUGIN / "hooks" / module).resolve()
+                self.assertEqual(path.parent, (PLUGIN / "hooks").resolve())
+                self.assertTrue(path.is_file())
+
+    def test_modの役割のeffortはskill_task_team_leadの開始の行と同じ(self):
+        skill = (PLUGIN / "skills" / "task-team-lead" / "SKILL.md").read_text(encoding="utf-8")
+        start = re.search(r"SE と QA は最新の Opus の (\w+)、PG は最新の Opus の (\w+) で開始し", skill)
+        self.assertIsNotNone(start, "skill task-team-lead に開始の行が無い")
+        mod = (PLUGIN / "hooks" / "keep_role_effort_in_vscode.ts").read_text(encoding="utf-8")
+        efforts = dict(re.findall(r"'(task-team-[a-z]+)': '([a-z]+)'", mod))
+        self.assertEqual(
+            {role: efforts.get(f"task-team-{role}") for role in ("se", "qa", "pg")},
+            {"se": start[1], "qa": start[1], "pg": start[2]},
+        )
+
     def test_claudeの根にCLAUDE_mdを置かない(self):
         self.assertFalse((PLUGIN / "CLAUDE.md").exists())
         self.assertTrue((PLUGIN / "rules" / "CLAUDE.md").is_file())

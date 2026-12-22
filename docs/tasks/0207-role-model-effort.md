@@ -109,6 +109,14 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 
 - 2 と 3 は同じマージに入れる。3 は VS Code の画面でしか確かめられないので、分ける。
 
+### 設計への問い
+
+- [ ] 利用者が `/agent-config:task-team-qa …` のように打って読ませたターンの、最初の応答に役割の effort が効かない(R3-1 を満たせない)。
+  - 確かめたこと(claude 2.1.354 の `claude -p`、`CLAUDE_CODE_ENTRYPOINT=claude-vscode`): 最初の `turn.step` の時点で、会話の記録のファイルは 325 バイトで、打ったコマンドの行がまだ書かれていない。`--effort low` で始めた QA の会話の最初の応答は low のままで、次のターンからは high になった。Skill ツールで読んだ場合は、同じターンの次の応答から効いた。
+  - 同じ時点で、`prompt.submit` の `e.command.name`(`agent-config:task-team-qa`)と、`$.session.messages()` の末尾の user の行は、打ったコマンドを持っていた。
+  - PG の案: `prompt.submit` のフックを足し、打ったコマンドが役割の skill なら覚え(ほかの入力なら忘れる)、`e.index` が 0 の `turn.step` では、記録から読んだ役割より優先する。2回目以降の応答は、今の設計のまま記録から読む。`$.session.messages()` は応答のたびに会話の全部を受け取るので、勧めない。
+  - VS Code の拡張機能での記録の書かれるタイミングは、確かめていない。
+
 ## 実装
 
 ## レビュー
