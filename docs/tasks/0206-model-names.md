@@ -79,3 +79,4 @@ task-team の手順とスクリプトのモデルの指定を、版を書かず�
 ## レビュー
 
 - [ ] Nit: 設計の `tests/test_ask_rule_line_meaning_in_fresh_sessions.py` の行が R1-3 を指すが、R1-3 は `claude/` の下のファイルの条件で、`tests/` の下のこのテストには当たらない(テスト一覧の行は R1-2 だけを指している)。
+- [ ] 新しいテストの `shared_files()` を、設計の「import して集める」と違い、`importlib.util.spec_from_file_location` でパスから読み込んでいる。tests/ の下のほかのファイルを使うテストは、`sys.path.insert(0, str(Path(__file__).resolve().parent))` の後に import している(`tests/medium_test_build_plugin.py` の12〜13行目など。`tests/helpers.py` の冒頭の説明も同じ)ので、`python -m unittest tests/<ファイル>.py` で動かしても読める。同じ形にする。
