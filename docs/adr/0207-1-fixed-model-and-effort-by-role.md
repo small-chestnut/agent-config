@@ -1,6 +1,6 @@
 # 0207-1 役割のモデルと effort は、PL・SE・QA を Opus の high、PG を Opus の low に固定し、途中で替えない
 
-状態: 提案
+状態: 採用
 日付: 2026-12-22
 対象: task-team-lead・task-team-se
 置き換える: 0170-2、0174-5 の、SE が設計レビューをしないと通知したら QA を Sonnet の high に替える所

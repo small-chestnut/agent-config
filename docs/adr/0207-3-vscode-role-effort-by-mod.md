@@ -1,6 +1,6 @@
 # 0207-3 VS Code で開いたチームの会話は、プラグインの mod が、役割に決めた effort で動かす
 
-状態: 提案
+状態: 採用
 日付: 2026-12-22
 対象: keep_role_effort_in_vscode.ts・task-team-lead
 置き換える: 0205-4
