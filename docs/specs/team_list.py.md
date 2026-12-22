@@ -7,11 +7,11 @@
 - `python team_list.py [<VS Code で開いた1つ目のフォルダ>]` で、`claude agents --json` を読み、一覧に出すツリーを JSON にして標準出力に1行で出す(UTF-8)。引数が2つ以上のときは、使い方を標準エラーに出し、終了コード 2 で終わる。(ADR 0200-1)
 - `cwd` か `sessionId` の無い行は捨てる。引数のフォルダの外の行も捨てない。(ADR 0200-2)
 - `claude agents --json` の行(動いている会話)に、デスクトップアプリの保存ファイルの会話のうち、プロセスの止まったものを足す。(ADR 0203-1)
-  - 保存ファイルは、動いているプロセスのコマンドラインの `--user-data-dir=<値>` のフォルダの下の `claude-code-sessions/*/*/local_*.json`。同じフォルダの `archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない。
+  - 保存ファイルは、動いているプロセスのコマンドラインの `--user-data-dir=<値>` のフォルダの下の `claude-code-sessions/*/*/local_*.json`。同じフォルダの `archived-sessions.idx` にある会話と、`isArchived` が真の会話(アーカイブした会話)は足さず、下の「保存ファイルにある id」を調べるときにだけ読む。
   - 出すのは、`claude-code-sessions/<accountUuid>/<organizationUuid>/` のうち、今のアカウント(下の「アカウント」)のフォルダの会話。今のアカウントを読めなければ、全部のフォルダの会話。そのうち、次の順でフォルダを選ぶ。(ADR 0203-1・0204-1・0208-1)
     1. ログインしているアプリのフォルダがあれば、それだけに絞る。ログインしているアプリのフォルダは、ユーザーデータのフォルダの `config.json` の `lastKnownAccountUuid` と `lastActiveOrgUuid` の組が、`<accountUuid>` と `<organizationUuid>` の組と同じもの。無いか、`config.json` を読めなければ、絞らない。
     2. 残ったフォルダのうち、`claude agents --json` の `sessionId` を `cliSessionId` に持つ会話のあるフォルダを全部。無ければ、`lastActivityAt` の最も新しい会話のある1つのフォルダ。
-  - `claude agents --json` の行のうち、`sessionId` が、今のアカウントのフォルダのどれかの保存ファイルにあり、上で出すと決めた会話の `cliSessionId` でないもの(アーカイブした会話・会話を消す前の id・選ばなかったフォルダの会話)は、ツリーに出さない。今のアカウントを読めなければ、出す。保存ファイルにある id は、`cliSessionId` と、会話を消す前の id(`priorCliSessionIds` の要素と `priorCliSessionLeftAt` のキーのうち、その会話の `cliSessionId` でないもの)。アーカイブした会話は、`cliSessionId` だけを読む。(ADR 0208-1)
+  - `claude agents --json` の行のうち、`sessionId` が、今のアカウントのフォルダのどれかの保存ファイルにあり、上で出すと決めた会話の `cliSessionId` でないもの(アーカイブした会話・会話を消す前の id・選ばなかったフォルダの会話)は、ツリーに出さない。今のアカウントを読めなければ、出す。保存ファイルにある id は、アーカイブした会話も含めて、`cliSessionId` と、`priorCliSessionIds` の要素と、`priorCliSessionLeftAt` のキー。(ADR 0208-1)
   - 足す行は、`cliSessionId` が `claude agents --json` に無い会話で、名前は `title`、状態は `idle`。会話を消した後にまだ話しかけていない会話(`cliSessionId` が無いか `priorCliSessionLeftAt` にある)は、`sessionId` を `desktop:local_<id>` にし、ノードの `openable` を偽にする。
   - 保存ファイルが無い・読めない・形が違うときは、足さずに、`claude agents --json` の行だけで出す。
 - アカウント: 今のアカウントは、`CLAUDE_CONFIG_DIR` があればその下の、無ければ `~` の下の `.claude.json` の `oauthAccount` の `accountUuid` と `organizationUuid` の組(VS Code の Claude と CLI のログイン)。`claude agents --json` の行のうち、ほかのアカウントの行を捨てる。行のアカウントは、次の順で決める。今のアカウントを読めなければ、捨てない。(ADR 0204-1)

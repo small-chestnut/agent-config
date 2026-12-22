@@ -58,12 +58,14 @@ VS Code の「チーム」の一覧に出る会話が、デスクトップアプ
 
 `desktop_sessions.py`(全体を読む)
 
-- `Record` に、`left: frozenset[str] = frozenset()` を足す。会話を消す前の id で、`priorCliSessionIds`(文字列の配列)の要素と `priorCliSessionLeftAt`(辞書)のキーを合わせ、その保存ファイルの `cliSessionId` を除いたもの。形が違えば空。`record_of` が作る。(R2-2)
-- `Store` に、`archived: frozenset[str] = frozenset()`(アーカイブした会話の `cliSessionId`)と、`signed_in: bool = False`(そのフォルダのアプリが、そのフォルダのアカウントと組織でログインしているか)を足す。(R1-1・R2-1)
+- `Record` に、`left: frozenset[str] = frozenset()` を足す。会話を消す前の id で、`priorCliSessionIds`(文字列の配列)の要素と `priorCliSessionLeftAt`(辞書)のキーと、保存ファイルの `cliSessionId` を合わせ、`Record.cli` を除いたもの(消した後にまだ話しかけていない会話は、`cli` が None なので、`cliSessionId` も入る)。どれかの形が違えば、それだけを除く。`record_of` が作る。(R2-2)
+- `Store` に、`archived: frozenset[str] = frozenset()`(動いている会話の id のうち、アーカイブした会話の保存ファイルにあるもの)と、`signed_in: bool = False`(そのフォルダのアプリが、そのフォルダのアカウントと組織でログインしているか)を足す。(R1-1・R2-1)
 - `Desktop` に、`hidden: frozenset[str] = frozenset()`(今のアカウントのフォルダの保存ファイルにあるが、`records` の `cli` でない id)を足す。`others` は、ほかのアカウントのフォルダの保存ファイルにある id の全部(`cli`・`left`・`archived`)から、`records` の `cli` を除いたものにする。(R2)
 - `signed_in_account(root) -> tuple[str, str] | None` を足す。`<root>/config.json` の `lastKnownAccountUuid` と `lastActiveOrgUuid`。無い・読めない・JSON でない・どちらかが空でない文字列でないときは None。(R1-1・R1-2。ADR 0208-1 の番号はここに付ける)
-- `archived_cli(path) -> str | None` を足す。アーカイブした会話は 2,000 件を超え、一覧は5秒ごとに読むので、先頭の 4096 バイトだけを読み、`"cliSessionId"` の値を正規表現で取る。そこに無ければ、ファイルの全部を JSON として読む。読めなければ None。(R2-1)
-- `read_folder` は、アーカイブしていない会話の Record と、アーカイブした会話(`archived-sessions.idx` にあるか `isArchived` が真)の `cliSessionId` の両方を返す。
+- `ids_of(data) -> set[str]` を足す。保存ファイルの中身から、`cliSessionId` と `priorCliSessionIds` の要素と `priorCliSessionLeftAt` のキーのうち、空でない文字列を集める。`record_of` の `left` と `find_archived` の両方が使う。(R2-2)
+- `find_archived(paths, wanted) -> frozenset[str]` を足す。アーカイブした会話の保存ファイル `paths` のどれかの `ids_of` にある、`wanted` の id を返す。アーカイブした会話は 2,000 件を超え、全部で 860 MB あり、全部を JSON として読むと5秒かかるので、ファイルをバイト列で読み、`wanted` の id のどれかを含むファイルだけを JSON として読む(この PC で 0.5 秒)。`wanted` が空なら何も読まず、全部見つかったら残りを読まない。読めないファイルは飛ばす。(R2-1・R2-2・R2-3)
+- `read_folder` は、アーカイブしていない会話の Record と、アーカイブした会話(`archived-sessions.idx` にあるか `isArchived` が真)の保存ファイルのパスの両方を返す。
+- `read_stores(roots, live_ids=frozenset())`: 全部のフォルダを `read_folder` で読んだ後、`live_ids` のうち、どのフォルダの Record の `cli` にも `left` にも無い id を `wanted` にし、フォルダごとに `find_archived` をかけて `Store.archived` にする。`read_desktop` は、`live_ids` を渡す。(R2-1・R2-2・R2-3)
 - `select_stores`: 今のアカウントのフォルダ(`account` が None なら全部)のうち `signed_in` のものがあればそれだけに、無ければ全部に `choose` をかけて `records` にする。`account` が None なら `others` と `hidden` は空。`choose` は変えない。
 
 `team_list.py` の `is_other_account`・`tab_folders`・`build_tree`
@@ -88,11 +90,11 @@ VS Code の「チーム」の一覧に出る会話が、デスクトップアプ
 | select_stores: ログインしているアプリのフォルダがあれば、動いている会話がほかのフォルダにもあっても、そのフォルダだけを records にし、ほかを hidden にする | small | R1-1・R2 |
 | select_stores: ログインしているアプリのフォルダが無ければ、動いている会話のあるフォルダを選ぶ | small | R1-2(今ある「今のアカウントのフォルダの中で_動いている会話のあるフォルダを選ぶ」で足りれば足さない) |
 | select_stores: アーカイブした会話と、消す前の id が、今のアカウントなら hidden、ほかのアカウントなら others に入り、records の cli はどちらにも入らない | small | R2-1・R2-2・R2-3 |
-| record_of: 消す前の id を left に集め、今の cliSessionId は入れない | small | R2-2 |
+| record_of: 消す前の id を left に集め、cli は入れない。消した後にまだ話しかけていない会話は、cliSessionId も left に入る | small | R2-2 |
 | build_tree: hidden の行はツリーに出ず、tabs には出る。同じタブの名前の行がツリーにあれば、その cwd になる | small | R2-1・R3-2 |
 | build_tree: 保存ファイルに無い行は出る | small | R3-1(今ある「ほかのアカウントのフォルダの会話は捨て_…」の「不明」の行で足りれば足さない) |
 | read_stores: config.json のアカウントと組織が両方同じフォルダだけが signed_in。config.json が無い・壊れているなら全部 False | medium | R1-1・R1-2 |
-| read_stores: idx と isArchived のアーカイブした会話の cliSessionId を archived に集める。先頭の 4096 バイトより後ろにあっても読む | medium | R2-1 |
+| read_stores: 動いている会話の id が、idx か isArchived でアーカイブした会話の cliSessionId か消す前の id にあれば archived に入る。cliSessionId の無いアーカイブした会話の消す前の id も入り、ほかの文の中に出てくるだけの id は入らない | medium | R2-1・R2-2・R2-3 |
 
 ### サブタスクの前提
 
@@ -102,6 +104,6 @@ VS Code の「チーム」の一覧に出る会話が、デスクトップアプ
 
 ### 設計レビュー
 
-- [ ] R2-2: 消した後にまだ話しかけていない会話で、`cliSessionId` が `priorCliSessionLeftAt` にも残っているとき、消す前の id が一覧に出る。`record_of` はこのとき `cli` を None にするのに、設計の `left` は保存ファイルの `cliSessionId` を除くので、その id は `records` の `cli` にも `left` にも入らず、`hidden` にも `others` にも入らない。仕様の「その会話の `cliSessionId` でないもの」も同じ。
-- [ ] R2-2・R2-3: 会話を消した後にアーカイブした会話の、消す前の id が、`hidden` にも `others` にも入らない。設計と仕様は、アーカイブした会話の `cliSessionId` だけを読むと決めているが、R2-2 はアーカイブした会話を除いていない。この PC には、`cliSessionId` が無く、消す前の id だけを持つアーカイブした会話が 29 件ある(2026-12-22 に読んだ。`priorCliSessionIds` は、どのファイルでも先頭の 4096 バイトより後ろにある)。
-- [ ] `docs/specs/team_list.py.md` の保存ファイルの行に「`archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない」が残り、足した「アーカイブした会話は、`cliSessionId` だけを読む」と食い違う。
+- [x] R2-2: 消した後にまだ話しかけていない会話で、`cliSessionId` が `priorCliSessionLeftAt` にも残っているとき、消す前の id が一覧に出る。`record_of` はこのとき `cli` を None にするのに、設計の `left` は保存ファイルの `cliSessionId` を除くので、その id は `records` の `cli` にも `left` にも入らず、`hidden` にも `others` にも入らない。仕様の「その会話の `cliSessionId` でないもの」も同じ。
+- [x] R2-2・R2-3: 会話を消した後にアーカイブした会話の、消す前の id が、`hidden` にも `others` にも入らない。設計と仕様は、アーカイブした会話の `cliSessionId` だけを読むと決めているが、R2-2 はアーカイブした会話を除いていない。この PC には、`cliSessionId` が無く、消す前の id だけを持つアーカイブした会話が 29 件ある(2026-12-22 に読んだ。`priorCliSessionIds` は、どのファイルでも先頭の 4096 バイトより後ろにある)。
+- [x] `docs/specs/team_list.py.md` の保存ファイルの行に「`archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない」が残り、足した「アーカイブした会話は、`cliSessionId` だけを読む」と食い違う。
