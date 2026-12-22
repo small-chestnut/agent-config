@@ -16,7 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PUBLISHER, NAME = "agent-config", "team-list"
 EXTENSION_ID = f"{PUBLISHER}.{NAME}"
-SOURCES = ("package.json", "extension.js", "team_list.py", "changed_files.py", "emit_json.py", "desktop_sessions.py", "account.py", "resources")
+SOURCES = ("package.json", "extension.js", "team_list.py", "changed_files.py", "emit_json.py", "desktop_sessions.py", "account.py", "transcripts.py",
+           "resources")
 
 CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
 <Types>

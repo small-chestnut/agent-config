@@ -4,14 +4,11 @@
 `session-owner` の行。どちらも公開された形式でなく、アプリの更新で変わりうるので、読めなければ None を返す。
 仕様は docs/specs/team_list.py.md。(ADR 0204-1)
 """
-import glob
 import json
 import os
-import re
 from pathlib import Path
 from typing import NamedTuple
 
-SESSION_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 OWNER_TYPE = "session-owner"
 UNREADABLE = "アカウントを読めません"
 
@@ -56,13 +53,11 @@ def owner_of(line: str) -> tuple[str, str] | None:
     return (account, org) if isinstance(account, str) and isinstance(org, str) else None
 
 
-def read_owner(session_id: str, projects: Path) -> tuple[str, str] | None:
-    """`<projects>/*/<session_id>.jsonl` の、type が session-owner の最後の行の (accountUuid, organizationUuid)。
+def read_owner(paths: list[str]) -> tuple[str, str] | None:
+    """1つの会話の記録のファイル paths の、type が session-owner の最後の行の (accountUuid, organizationUuid)。
     ファイルが無い・その行が無い・読めなければ None。記録は数 MB になるので、session-owner を含まない行は JSON として読まない。"""
-    if not SESSION_ID.match(session_id):
-        return None
     owner = None
-    for path in glob.glob(os.path.join(glob.escape(str(projects)), "*", f"{session_id}.jsonl")):
+    for path in paths:
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 for line in f:

@@ -13,9 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from account import SESSION_ID, label, read_account, read_owner
+from account import label, read_account, read_owner
 from desktop_sessions import NO_DESKTOP, Desktop, read_desktop
 from emit_json import emit
+from transcripts import find_transcripts
 
 TEAM_NAME = re.compile(r"^(?P<task>.+) (?P<role>SE|PG|QA)$")
 STATUS_LINE = re.compile(r"^\s*(?:-\s*)?ステータス:\s*(.*)$")
@@ -321,20 +322,10 @@ def read_ticket(task: str, base: str) -> tuple[str, str]:
     return read_ticket_lines(path) if path else ("", "")
 
 
-def projects_dir() -> Path:
-    """会話の記録のフォルダ。環境変数 CLAUDE_CONFIG_DIR があればその下の、無ければ `~/.claude` の下の projects。"""
-    config = os.environ.get("CLAUDE_CONFIG_DIR")
-    return (Path(config) if config else Path.home() / ".claude") / "projects"
-
-
-def read_updated(session_id: str, projects: Path | None = None) -> int | None:
-    """会話の記録 `<projects>/*/<sessionId>.jsonl` の最終更新時刻(ミリ秒)。無い・sessionId に記号があれば None。
-    projects は、省くと projects_dir()。(ADR 0201-3・0201-6)"""
-    if not SESSION_ID.match(session_id):
-        return None
-    root = projects if projects is not None else projects_dir()
+def read_updated(paths: list[str]) -> int | None:
+    """1つの会話の記録のファイル paths の、最も新しい最終更新時刻(ミリ秒)。無ければ None。(ADR 0201-3・0201-6)"""
     times = []
-    for path in glob.glob(os.path.join(glob.escape(str(root)), "*", f"{session_id}.jsonl")):
+    for path in paths:
         try:
             times.append(os.stat(path).st_mtime_ns // 1_000_000)
         except OSError:
@@ -376,7 +367,8 @@ def session_ids(raws: list[dict]) -> list[str]:
     return [r["sessionId"] for r in raws if isinstance(r, dict) and isinstance(r.get("sessionId"), str)]
 
 
-def main(argv: list[str], run=run_claude, desktop=read_desktop, get_account=read_account) -> int:
+def main(argv: list[str], run=run_claude, desktop=read_desktop, get_account=read_account,
+         transcripts=find_transcripts) -> int:
     if len(argv) > MAX_ARGV_LENGTH:
         print("使い方: python team_list.py [<VS Code で開いた1つ目のフォルダ>]", file=sys.stderr)
         return 2
@@ -385,9 +377,10 @@ def main(argv: list[str], run=run_claude, desktop=read_desktop, get_account=read
     def compute() -> dict:
         raws = fetch_agents(run)
         account = get_account()
-        projects = projects_dir()
-        return build_tree(raws, folder, read_ticket, read_updated, desktop(session_ids(raws), account),
-                          lambda session_id: read_owner(session_id, projects), account)
+        paths = transcripts()
+        return build_tree(raws, folder, read_ticket, lambda session_id: read_updated(paths.get(session_id, [])),
+                          desktop(session_ids(raws), account),
+                          lambda session_id: read_owner(paths.get(session_id, [])), account)
 
     return emit(compute, (AgentsError,))
 
