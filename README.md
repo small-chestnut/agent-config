@@ -68,6 +68,7 @@ Claude Code(Anthropic の、コードを書く AI エージェント)の設定�
 | 利用者が話しかけるたびに、会話のコンテキストの使用量を Claude に伝え、話題を分けるかを測った量で決めさせる | [show_context_usage.py](claude/hooks/show_context_usage.py) |
 | SE のセッションのピン留めと、終わったセッションの後片付けを、忘れないよう PL に知らせる | [remind_pin_after_starting_se.py](claude/hooks/remind_pin_after_starting_se.py)・[remind_stop_tasks_after_archive_refused.py](claude/hooks/remind_stop_tasks_after_archive_refused.py) |
 | 利用者が GitHub の管理者のリポジトリ(リモートが無いものも含む)でだけ、セッションの始めに、管理者のリポジトリでの規則を読ませる | [load_admin_repo_rules.py](claude/hooks/load_admin_repo_rules.py) |
+| VS Code で開いたチームの会話を、画面に出る effort に関係なく、役割に決めた effort で動かす | [keep_role_effort_in_vscode.ts](claude/hooks/keep_role_effort_in_vscode.ts) |
 | VS Code の中のセッションが利用者を待つと、Windows の通知で知らせる | [notify_user_in_vscode.py](claude/hooks/notify_user_in_vscode.py) |
 
 ### 配る
