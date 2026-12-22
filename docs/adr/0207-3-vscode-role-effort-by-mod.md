@@ -10,12 +10,12 @@
 
 1. VS Code の拡張機能 2.1.353 は、会話を開くとき CLI に effort を渡さない(ADR 0205-2 の前提1・2)。`--effort low` で始めた会話も、引数なしで再開すると、設定かモデルの既定の effort で動く(2.1.354 で 2026-12-22 に確かめた)。
 2. ユーザーの設定 `modelSettings` の effort は、モデルごとに1つ。PL・SE・QA と PG は同じ Opus で、effort が違う(ADR 0207-1)。モデルの版ごとに行が要り、この利用者の PC には `claude-opus-5-6` の行が無く、Opus 5.6 の会話は既定の medium で動く(2.1.354 で 2026-12-22 に確かめた)。
-3. mod(プラグインの hooks module)のイベント `turn.step` は、応答ごとに API へ送る effort を差し替えられる。mod は VS Code の拡張機能の会話でも動く(https://code.claude.com/docs/en/plugins/mods/overview)。
+3. mod(プラグインの hooks module)のイベント `turn.step` は、応答ごとに API へ送る effort を差し替えられる(Claude Code 2.1.354 の skill `plugin-authoring` の型の定義 `TurnStepInput`)。mod は VS Code の拡張機能の会話でも動く(https://code.claude.com/docs/en/plugins/mods/overview)。
 4. 環境変数 `CLAUDE_CODE_ENTRYPOINT` を `claude-vscode` にして再開した会話で、skill `task-team-pg` を読んだ会話は low、`task-team-qa` を読んだ会話は high で API に送られた(2.1.354 で 2026-12-22 に確かめた。VS Code の画面ではまだ確かめていない)。
 
 ## 決めたこと
 
-VS Code で開いた会話では、mod が、Skill ツールで最後に読んだ役割の skill から役割を見分け、その役割に決めた effort で API に送る。
+VS Code で開いた会話では、mod が、会話の記録で最後に読んだ役割の skill から役割を見分け、その役割に決めた effort で API に送る。
 
 ## 捨てた案
 

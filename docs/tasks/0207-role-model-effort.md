@@ -1,11 +1,11 @@
 # 0207-role-model-effort 役割ごとのモデルと effort を見直す
 
-ステータス: 設計レビュー中
+ステータス: 設計中
 PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: VS Code で開いたチームの会話で、利用者が effort を選び直したときの動きをどうするかの答え [0207-role-model-effort SE](#local_2a3ea6a1-bd72-4b6c-b3f7-250b3c2249ae)
 - [x] 1. やり方を決める(完了条件: 役割ごとのモデルと effort を利用者が決め、設計に進めると言う)
 - [ ] 2. チームが新しいモデルと effort で始まる(依存: 1)(完了条件: skill `task-team-lead`・`task-team-se`・`task-team` の文が R1・R2 のとおりで、QA が承認し、既定のブランチに入って、この PC にインストールされている)
 - [ ] 3. VS Code で開いた PG の会話が low で動く(依存: 2)(完了条件: 利用者が VS Code でチームの会話を開き、記録の effort が PG は low、ほかの役割は high になっている)
@@ -38,9 +38,13 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - 要件: VS Code で PG の会話を開いても low で、PL・SE・QA の会話を開いても high で動く。
 - 決定者: 利用者
 - なぜ: 5.6 で Opus が改善され、low を使う価値がだいぶ出てきた。
-- 受け入れ条件 R3-1: `CLAUDE_CODE_ENTRYPOINT` が `claude-vscode` の会話で、最後に読んだ役割の skill が `task-team-pg` なら low、`task-team-lead`・`task-team-se`・`task-team-qa` なら high が、会話の記録の assistant の行の `effort` に出る。
+- 受け入れ条件 R3-1: `CLAUDE_CODE_ENTRYPOINT` が `claude-vscode` の会話で、最後に読んだ役割の skill(Claude が Skill ツールで読んだものも、利用者が `/agent-config:task-team-pg` のように打って読ませたものも)が `task-team-pg` なら low、`task-team-lead`・`task-team-se`・`task-team-qa` なら high が、会話の記録の assistant の行の `effort` に出る。会話が圧縮された後も同じ。
 - 受け入れ条件 R3-2: 役割の skill を読んでいない会話・サブエージェント・VS Code でない会話の effort は変わらない。
-- 受け入れ条件 R3-3: 利用者が会話の途中で effort を選び直したら、選んだ effort で動く。
+- 受け入れ条件 R3-3: (下の「決まっていない問い」の答えで決める)
+
+### 決まっていない問い
+
+- R3-3: VS Code で開いたチームの会話で、利用者が effort を選び直したときの動き。mod に分かるのは、開いたときと違う effort になったことだけで、開いたときと同じ effort を選んだときと、最初の一言の前に選んだときは分からない。案は、(1) 違う effort を選んだときだけ、選んだ effort で動く(Claude の勧め)、(2) 選び直しても、いつも役割の effort で動く。
 
 ## 設計
 
@@ -72,8 +76,11 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
   - 役割の表: `task-team-lead`・`task-team-se`・`task-team-qa` は `high`、`task-team-pg` は `low`。表の上のコメントに、skill `task-team-lead` の開始の行と同じ値にすることと「ADR 0207-1・0207-3」を書く。
   - `e.agentId` があるか、`$.env.get('CLAUDE_CODE_ENTRYPOINT')` が `claude-vscode` でなければ、そのまま `next(e)`。
   - 会話を開いた後の最初の `e.effort` をモジュールの変数に覚え、今の `e.effort` がそれと違えば、利用者が選び直したとみなしてそのまま `next(e)`(R3-3)。
-  - `$.session.messages()` の `toolUses` で、`Skill` を呼んだもののうち、`:` の後ろの名前が表にある最後のものを役割とする。無ければそのまま `next(e)`。
+  - 役割は、会話の記録のファイル(`(await $.session.info()).transcriptPath`)から読む。`$.session.messages()` は、圧縮の前のやり取りを返さないので使わない。記録は消えずに後ろに足されるので、圧縮の後も前の行が残る。
+    - 役割とする行は2つ: `type` が `assistant` で、`message.content` に `name` が `Skill` の `tool_use` があり、`input.skill` の `:` の後ろの名前が表にある行と、`type` が `user` で、文字列の `message.content` に `<command-name>/<プラグインの名前と : は有っても無くてもよい><表にある名前></command-name>` がある行。最後のものを役割とする。無ければそのまま `next(e)`。
+    - `$.fs.read` は、4 MiB を超える答えを拒む(15 MB の記録で確かめた)。読み終えたバイトの位置を変数に覚え、応答ごとに、そこからファイルの終わりまでを、`offset` と `length`(4 MiB まで)で分けて読む。読んだうち最後の改行までを扱い、位置をそこまで進める。4 MiB の中に改行が無い行は飛ばす。`task-team-` を含まない行は JSON として読まない。
   - 役割があれば `next({ ...e, effort: <表の値> })`。`turn.step` は流れてくる応答を返すので、`async function*` と `yield*` で書く。
+- `docs/specs/plugin.md`: `hooks.json` が mod も登録することを足した(SE が書いた)。
 - `claude/hooks/hooks.json`: `hooks` と並べて `"modules": ["./keep_role_effort_in_vscode.ts"]` を足す。
 - `docs/specs/keep_role_effort_in_vscode.ts.md`: 仕様(SE が書く。R3-1〜R3-3)。
 - `README.md`: 機能の一覧の「チーム」の表に、VS Code で開いたチームの会話を役割の effort で動かす行を1つ足す(SE が書く)。
@@ -84,7 +91,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 1. 上の文を書き、足す・直す規則の行を `ask_rule_line_meaning_in_fresh_sessions.py` で3つの新しいセッションに読ませ、答えた意味が書いた意図と合うまで直す(R1-1・R1-2・R2-1)。
 2. `git grep -n -E "Sonnet|sonnet|設計レビューをするかを" -- claude` で、役割に Sonnet を割り当てる文と、QA を替える手順が残っていないことを確かめる(R1-1)。
 3. 引数 `model: sonnet`・`effort: medium` でサブエージェントを1つ呼び、エラーなく動くことを確かめる(R2-1)。
-4. PG は `python scripts/build_plugin.py <出力先>` の後に `claude plugin validate <出力先>/plugin` を通し、`claude -p --plugin-dir <出力先>/plugin` で役割の skill を読ませた会話を、`CLAUDE_CODE_ENTRYPOINT=claude-vscode` を付けて `--resume` で開き直し、記録の `effort` を見る。PG と QA の2役割・skill を読んでいない会話・環境変数の無い再開の4通り(R3-1・R3-2)。R3-3 は、`claude plugin test` で、2回目の `turn.step` の `effort` を変えて確かめる(試すテストは残さない。GitHub Actions に `claude` が無く、毎回は走らせられない)。
+4. PG は `python scripts/build_plugin.py <出力先>` の後に `claude plugin validate <出力先>/plugin` を通し、`claude -p --plugin-dir <出力先>/plugin` で役割の skill を読ませた会話を、`CLAUDE_CODE_ENTRYPOINT=claude-vscode` を付けて `--resume` で開き直し、記録の `effort` を見る。PG と QA の2役割(1つは利用者が打つ形で読ませる)・`/compact` した PG の会話・記録が 4 MiB を超える PG の会話・skill を読んでいない会話・環境変数の無い再開の6通り(R3-1・R3-2)。R3-3 は、`claude plugin test` で、2回目の `turn.step` の `effort` を変えて確かめる(試すテストは残さない。GitHub Actions に `claude` が無く、毎回は走らせられない)。
 5. マージとインストールの後に、利用者に VS Code で PG と SE の会話を開いて一言送ってもらい、記録の `effort` を見る(R3-1)。
 6. `python scripts/lint.py` と、small と medium のテストの全部を通す。
 
@@ -93,6 +100,7 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
 | `medium_test_plugin_layout.py` の「hooks.json の全部の module は claude/hooks にあるファイルを指す」 | medium | R3-1 |
+| `medium_test_plugin_layout.py` の「mod の役割の effort は skill task-team-lead の開始の行と同じ」 | medium | R1-1・R3-1 |
 
 ### サブタスクの前提
 
@@ -108,9 +116,9 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 - [x] ADR 0207-1 は 0170-2 の全体を置き換えるが、0170-2 の状態を「置き換え済み(0207-1)」にすることが設計に無く、0170-2 は「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
 - [x] `vscode.md` の直す2行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
 - [x] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
-- [ ] R3-1: 会話が圧縮されると、mod は役割を見分けられず、PG も PL・SE・QA も既定の effort に戻る。`$.session.messages()` は、圧縮の後は要約と、その後のやり取りだけを返し、`Skill` を呼んだ記録を返さない(2.1.354 で、`task-team-pg` を読ませた会話を `/compact` してから `--resume` し、`toolUses` が空になることを 2026-12-22 に確かめた)。圧縮の後に skill の本文を渡すフック `reinject_team_skills_after_compact.py` は、`Skill` を呼び直さない。手順4の4通りにも、圧縮した会話が無い。
-- [ ] R3-1: 利用者が `/agent-config:task-team-lead` のように打って読ませた役割は見分けられず、その会話の effort は変わらない。この形では `toolUses` に `Skill` が出ない(同じく 2026-12-22 に確かめた)。R3-1 は「最後に読んだ役割の skill」で、読ませ方を分けていない。
+- [x] R3-1: 会話が圧縮されると、mod は役割を見分けられず、PG も PL・SE・QA も既定の effort に戻る。`$.session.messages()` は、圧縮の後は要約と、その後のやり取りだけを返し、`Skill` を呼んだ記録を返さない(2.1.354 で、`task-team-pg` を読ませた会話を `/compact` してから `--resume` し、`toolUses` が空になることを 2026-12-22 に確かめた)。圧縮の後に skill の本文を渡すフック `reinject_team_skills_after_compact.py` は、`Skill` を呼び直さない。手順4の4通りにも、圧縮した会話が無い。
+- [x] R3-1: 利用者が `/agent-config:task-team-lead` のように打って読ませた役割は見分けられず、その会話の effort は変わらない。この形では `toolUses` に `Skill` が出ない(同じく 2026-12-22 に確かめた)。R3-1 は「最後に読んだ役割の skill」で、読ませ方を分けていない。
 - [ ] R3-3: 利用者が選んだ effort が、覚えた最初の `e.effort` と同じだと、選び直したとみなされず、役割の effort で動く。例: 既定が medium の PG の会話は low で動くが、利用者が medium を選んでも low のまま。会話を開いて、最初の一言を送る前に選んだ effort も、最初の値として覚えられ、役割の effort に替わる。
-- [ ] `docs/specs/plugin.md` は、`hooks.json` が登録するものを、Python で動かすフックだけと書いている。`modules` に mod を足すことが、設計の置くファイルにも仕様にも無い(`task-team-se/SKILL.md` の、振る舞いを変えるときは設計のコミットで仕様を直す行)。足すテスト `medium_test_plugin_layout.py` は、この仕様を確かめるテスト。
-- [ ] Nit: 役割の effort が、skill `task-team-lead` の行と mod の表の2か所にあり、skill の行だけを変えたときに、mod の表も直すことに気づく手がかりが、skill の側に無い。
-- [ ] Nit: ADR 0207-3 の前提3が出典にした手引きのページには、`turn.step` で effort を差し替えられることは書かれていない。書いてあるのは、skill `plugin-authoring` の型の定義(`TurnStepInput`)。
+- [x] `docs/specs/plugin.md` は、`hooks.json` が登録するものを、Python で動かすフックだけと書いている。`modules` に mod を足すことが、設計の置くファイルにも仕様にも無い(`task-team-se/SKILL.md` の、振る舞いを変えるときは設計のコミットで仕様を直す行)。足すテスト `medium_test_plugin_layout.py` は、この仕様を確かめるテスト。
+- [x] Nit: 役割の effort が、skill `task-team-lead` の行と mod の表の2か所にあり、skill の行だけを変えたときに、mod の表も直すことに気づく手がかりが、skill の側に無い。
+- [x] Nit: ADR 0207-3 の前提3が出典にした手引きのページには、`turn.step` で effort を差し替えられることは書かれていない。書いてあるのは、skill `plugin-authoring` の型の定義(`TurnStepInput`)。
