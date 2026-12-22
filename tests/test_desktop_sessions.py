@@ -25,8 +25,8 @@ CMDLINE_ROWS = [
 CMDLINES = "\n".join(CMDLINE_ROWS)
 
 
-def record(id_, cli, last, title="t"):
-    return target.Record(id=id_, title=title, cwd="C:\\r", cli=cli, last=last)
+def record(id_, cli, last, title="t", left=()):
+    return target.Record(id=id_, title=title, cwd="C:\\r", cli=cli, last=last, left=frozenset(left))
 
 
 class desktop_roots(unittest.TestCase):
@@ -74,8 +74,8 @@ class choose(unittest.TestCase):
         self.assertEqual(target.choose([], set()), [])
 
 
-def store(account, org, *records):
-    return target.Store(account=account, org=org, records=list(records))
+def store(account, org, *records, archived=(), signed_in=False):
+    return target.Store(account=account, org=org, records=list(records), archived=frozenset(archived), signed_in=signed_in)
 
 
 class select_stores(unittest.TestCase):
@@ -116,6 +116,22 @@ class select_stores(unittest.TestCase):
         got = target.select_stores([self.mine, self.work], None, {"cli-a"})
         self.assertEqual(got, target.Desktop(records=self.mine.records, others=set()))
 
+    def test_ログインしているアプリのフォルダがあれば_動いている会話がほかのフォルダにもあっても_そのフォルダだけをrecordsにし_ほかをhiddenにする(self):
+        signed_in = store("a1", "o1", record("local_f", "cli-f", 10), signed_in=True)
+        stale = store("a1", "o1", record("local_f", "cli-f", 10), record("local_g", "cli-g", 900, left=["cli-g0"]))
+        for account in (self.ME, None):
+            with self.subTest(account=account):
+                got = target.select_stores([stale, signed_in], account, {"cli-f", "cli-g"})
+                self.assertEqual(got.records, signed_in.records)
+                self.assertEqual(got.hidden, {"cli-g", "cli-g0"} if account else set())
+
+    def test_アーカイブした会話と消す前のidは_今のアカウントならhidden_ほかのアカウントならothersに入り_recordsのcliは入らない(self):
+        mine = store("a1", "o1", record("local_a", "cli-a", 1, left=["left-a"]), archived=["old-a", "cli-a"])
+        work = store("a2", "o2", record("local_c", "cli-c", 1, left=["left-c"]), archived=["old-c", "cli-a"])
+        got = target.select_stores([mine, work], self.ME, set())
+        self.assertEqual(got.hidden, {"left-a", "old-a"})
+        self.assertEqual(got.others, {"cli-c", "left-c", "old-c"})
+
 
 class record_of(unittest.TestCase):
     BASE: ClassVar[dict] = {"cwd": "C:\\r", "title": "名前", "cliSessionId": "cli-1", "lastActivityAt": 5}
@@ -131,6 +147,13 @@ class record_of(unittest.TestCase):
     def test_priorCliSessionLeftAtにあれば_cliはNone(self):
         data = {**self.BASE, "priorCliSessionLeftAt": {"cli-1": 3}}
         self.assertIsNone(target.record_of("local_x", data).cli)
+
+    def test_消す前のidをleftに集め_cliは入れない_まだ話しかけていなければcliSessionIdも入る(self):
+        data = {**self.BASE, "priorCliSessionIds": ["p1", "cli-1", 3, ""], "priorCliSessionLeftAt": {"p2": 3}}
+        self.assertEqual(target.record_of("local_x", data).left, {"p1", "p2"})
+        data = {**self.BASE, "priorCliSessionIds": "形が違う", "priorCliSessionLeftAt": {"cli-1": 3}}
+        got = target.record_of("local_x", data)
+        self.assertEqual((got.cli, got.left), (None, {"cli-1"}))
 
     def test_cwdが無ければ捨てる_titleとlastが無ければ空と0(self):
         self.assertIsNone(target.record_of("local_x", {"cliSessionId": "c"}))
