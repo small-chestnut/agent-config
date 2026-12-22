@@ -74,3 +74,10 @@ task-team の役割ごとのモデルと effort を、Opus の high と Sonnet �
 ## 実装
 
 ## レビュー
+
+### 設計レビュー
+
+- [ ] R1 は「PG は Opus の low にし、途中で替えない」だが、ADR 0207-1 の理由3は、VS Code で PG の会話を開くと high で動くことを受け入れている。利用者がこの例外に同意したことが「要件」の節に無い。
+- [ ] ADR 0207-1 は 0170-2 の全体を置き換えるが、0170-2 の状態を「置き換え済み(0207-1)」にすることが設計に無く、0170-2 は「採用」のまま(`claude/skills/task-team-se/adr.md` の、決定を変えるときの行)。
+- [ ] `vscode.md` の直す2行に ADR 0207-1 の番号を付けることと、`task-team-se/SKILL.md` の直す行に残る 0174-5(除く通知を決めた ADR)をどうするかが、設計に無い(`task-team-se/SKILL.md` の、ADR で決めた所に番号を付ける行)。
+- [ ] Nit: `task-team/SKILL.md` に足す、利用者のお金が膨らまない目的は原則2の下にあるが、`task-team-lead` と `task-team-se` では、費用の目的は原則1の下にある。
