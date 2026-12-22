@@ -1,6 +1,6 @@
 # 0208-extra-sessions VS Code の「チーム」の一覧に、デスクトップアプリに無い会話まで出る
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -115,3 +115,7 @@ VS Code の「チーム」の一覧に出る会話が、デスクトップアプ
 - [x] R2-2: 消した後にまだ話しかけていない会話で、`cliSessionId` が `priorCliSessionLeftAt` にも残っているとき、消す前の id が一覧に出る。`record_of` はこのとき `cli` を None にするのに、設計の `left` は保存ファイルの `cliSessionId` を除くので、その id は `records` の `cli` にも `left` にも入らず、`hidden` にも `others` にも入らない。仕様の「その会話の `cliSessionId` でないもの」も同じ。
 - [x] R2-2・R2-3: 会話を消した後にアーカイブした会話の、消す前の id が、`hidden` にも `others` にも入らない。設計と仕様は、アーカイブした会話の `cliSessionId` だけを読むと決めているが、R2-2 はアーカイブした会話を除いていない。この PC には、`cliSessionId` が無く、消す前の id だけを持つアーカイブした会話が 29 件ある(2026-12-22 に読んだ。`priorCliSessionIds` は、どのファイルでも先頭の 4096 バイトより後ろにある)。
 - [x] `docs/specs/team_list.py.md` の保存ファイルの行に「`archived-sessions.idx` にある会話と、`isArchived` が真の会話は読まない」が残り、足した「アーカイブした会話は、`cliSessionId` だけを読む」と食い違う。
+
+### 実装レビュー
+
+指摘なし
