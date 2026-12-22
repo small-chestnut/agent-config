@@ -18,6 +18,9 @@ const TYPED_SKILL = /<command-name>\/(?:[^<]*:)?(task-team-[a-z]+)<\/command-nam
 // $.fs.read が1回で返せる大きさ
 const CHUNK = 4 * 1024 * 1024
 
+// 実行環境にはあるが、mod の型の lib(es2023)には無い。1バイトずつの変換は、大きい記録で何秒もかかる。
+const { fromBase64 } = Uint8Array as unknown as { fromBase64: (base64: string) => Uint8Array }
+
 function asRole(name: string | undefined): Role | undefined {
   return name !== undefined && Object.hasOwn(ROLE_EFFORT, name) ? (name as Role) : undefined
 }
@@ -68,7 +71,7 @@ export const register: Register = on => {
 
     while (offset < size) {
       const { base64 } = await $.fs.read(path, { as: 'bytes', offset, length: CHUNK })
-      const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+      const bytes = fromBase64(base64)
       const end = bytes.lastIndexOf(10) + 1
       if (end === 0) {
         if (bytes.length < CHUNK) break // 書きかけの行は、次の応答で読む

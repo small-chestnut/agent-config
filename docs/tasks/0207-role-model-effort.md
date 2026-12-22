@@ -125,7 +125,8 @@ PG の分(手順の 4 と 6)。
 
 - 書いたもの: `claude/hooks/keep_role_effort_in_vscode.ts`、`claude/hooks/hooks.json` の `modules`、`tests/medium_test_plugin_layout.py` の2件。コミット 74422d4。
 - `python scripts/lint.py`: 成功。`python -m unittest discover -s tests -p "*test_*.py"`: 330 件成功。
-- `claude plugin validate`: 成功。型の警告を避けるため、バイト列への変換は `Uint8Array.fromBase64` でなく `atob` にした(推奨の `lib: es2023` に `fromBase64` が無い)。
+- `claude plugin validate`: 成功。バイト列への変換は `Uint8Array.fromBase64`。推奨の `lib: es2023` の型に無いので、型を書き足して呼ぶ。
+- 145 MB の記録を、会話を開いた後の最初の応答の前に読む時間(同じ PC の `claude -p`): 1バイトずつの変換だと 8.3 秒、直した後は 0.32 秒。
 - 実際の claude 2.1.354 の `claude -p`、モデルは Sonnet、`Stop`・`Notification` のフックを外したビルドのコピー。記録の `effort`:
 
 | 条件 | 指定した `--effort` | 結果 |
@@ -161,4 +162,4 @@ PG の分(手順の 4 と 6)。
 
 - [x] 要件を変えないと直らない: R4 は、VS Code で開いたチームの会話は「いつも」役割の effort で動くと決めているが、「設計への問い」の答えで、R3-1 に、役割の skill を読ませたターンの最初の応答を除く例外が足された。R3・R4 の決定者は利用者で、利用者がこの例外に同意したことが「要件」の節に無い。例: VS Code で PG の skill を打って読ませると、最初の応答だけ、画面の effort で動く。
 - [x] Nit: `task-team/SKILL.md` の「探す・読む・調べるだけのサブエージェント」と「レビューをするサブエージェント」のどちらに、`task-team-se/SKILL.md` の「規則の文の所をサブエージェントに1回読ませ」のサブエージェントが入るかが、二通りに読める。後の行に「指摘させる」とはあるが、レビューとは書かれていない。Sonnet の medium で呼ぶと読まれると、R2 の、レビューは Opus の high のままという要件に反する。
-- [ ] Nit: mod は、会話を開いた後の最初の応答の前に、記録を先頭から読む。この PC で一番大きい 145 MB の記録(PL の会話)では、読み終わるまで 17 秒かかった(2.1.354 の `claude -p` で、mod の読む所だけを動かして 2026-12-22 に測った)。フックが自分の処理に使った時間は約 15 秒で、このときの上限は 40 秒だった。型の定義 `HookBudget` によると、上限が 10 秒のビルドもあり、超えると、その応答は画面の effort で送られる。
+- [x] Nit: mod は、会話を開いた後の最初の応答の前に、記録を先頭から読む。この PC で一番大きい 145 MB の記録(PL の会話)では、読み終わるまで 17 秒かかった(2.1.354 の `claude -p` で、mod の読む所だけを動かして 2026-12-22 に測った)。フックが自分の処理に使った時間は約 15 秒で、このときの上限は 40 秒だった。型の定義 `HookBudget` によると、上限が 10 秒のビルドもあり、超えると、その応答は画面の effort で送られる。
