@@ -34,7 +34,6 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
             ("Bash", {"command": "rm -rf x"}),
             ("Bash", {"command": "cd a && rm -r b"}),
             ("Bash", {"command": "git reset --hard"}),
-            ("Bash", {"command": "git push origin main --force"}),
             ("PowerShell", {"command": "Remove-Item -Recurse x"}),
             ("PowerShell", {"command": "git clean -fd"}),
         ]
@@ -54,7 +53,6 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
         self.assertEqual(found["permissionDecision"], "ask")
         self.assertEqual(found["permissionDecisionReason"],
                          "元に戻せないことがある操作なので、利用者に確かめる(当たった規則: Bash(git restore *))。")
-        self.assertEqual(decision("PowerShell", {"command": "git push --force-with-lease"}), "ask")
 
     def test_設定ファイルを書くときは聞く(self):
         reason = "Claude Code の設定(許可の規則・フックなど)を変える操作なので、利用者に確かめる(当たった規則: {rule})。"
@@ -72,6 +70,52 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
 
     def test_止める規則と聞く規則の両方に当たれば止める(self):
         self.assertEqual(decision("Bash", {"command": "git restore x; rm -r y"}), "deny")
+
+    def test_force_pushは書き方に関わらず止めて当たった引数を理由に書く(self):
+        both = [
+            ("git push origin main --force", "--force"),
+            ("git -C repo push --force", "--force"),
+            ("git push -f", "-f"),
+            ("git push -fu origin x", "-fu"),
+            ("git push --force>log", "--force"),
+            ("2>/dev/null git push --force", "--force"),
+            ("git push origin +main", "+main"),
+            ("git push --mirror", "--mirror"),
+            ("git push --prune origin", "--prune"),
+            ("git push -df origin x", "-df"),
+            ("git push --force-with-lease; git push -f", "-f"),
+            ("git restore x; git push -f", "-f"),
+        ]
+        cases = [(tool, *case) for tool in ("Bash", "PowerShell") for case in both]
+        cases.append(("PowerShell", "Get-ChildItem C:\\x\\; git push --force origin main", "--force"))
+        for tool, command, arg in cases:
+            with self.subTest(tool=tool, command=command):
+                found = run(tool, {"command": command})
+                self.assertEqual(found["permissionDecision"], "deny")
+                self.assertEqual(found["permissionDecisionReason"],
+                                 f"リモートの履歴を消す push なので止めた(当たった引数: {arg})。"
+                                 "履歴の書き換えを頼まれたら `--force-with-lease` を使う。")
+
+    def test_force_with_leaseはどの位置でも聞く(self):
+        cases = [
+            ("git push --force-with-lease origin x", "--force-with-lease"),
+            ("git push origin x --force-with-lease", "--force-with-lease"),
+            ("git -C repo push origin x --force-with-lease=x", "--force-with-lease=x"),
+        ]
+        for tool in ("Bash", "PowerShell"):
+            for command, arg in cases:
+                with self.subTest(tool=tool, command=command):
+                    found = run(tool, {"command": command})
+                    self.assertEqual(found["permissionDecision"], "ask")
+                    self.assertEqual(found["permissionDecisionReason"],
+                                     f"リモートの履歴を書き換える push なので、利用者に確かめる(当たった引数: {arg})。")
+
+    def test_ふつうのpushとブランチを消すpushは何も出さない(self):
+        for tool in ("Bash", "PowerShell"):
+            for command in ("git push -u origin x", "git push origin main:main",
+                            "git push origin --delete x", "git push -d origin x", "git push origin :x"):
+                with self.subTest(tool=tool, command=command):
+                    self.assertIsNone(run(tool, {"command": command}))
 
     def test_当たらない例は何も出さない(self):
         cases = [

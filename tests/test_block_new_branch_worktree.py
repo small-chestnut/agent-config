@@ -32,7 +32,9 @@ class 新しいブランチのworktree(unittest.TestCase):
                         "git worktree add ../wt 2>&1",
                         "git worktree add ../wt > log.txt",
                         "git worktree add ../wt >log.txt",
-                        "git worktree add ../wt 2>&1 | Out-String"):
+                        "git worktree add ../wt 2>&1 | Out-String",
+                        "2>&1 git worktree add ../wt",
+                        "git worktree add ../wt>log"):
             for tool in ("Bash", "PowerShell"):
                 with self.subTest(command=command, tool=tool):
                     code, _, err = run_hook(tool, command)
