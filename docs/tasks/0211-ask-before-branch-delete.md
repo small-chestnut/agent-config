@@ -1,6 +1,6 @@
 # 0211-ask-before-branch-delete 未マージの作業ブランチも、止めずに消せるようにする
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -47,7 +47,7 @@ PC: Reo-Desktop
 
 ### ADR
 
-- [0211-1](../adr/0211-1-block-only-force-push.md)(提案)
+- [0211-1](../adr/0211-1-block-only-force-push.md)(採用)
 
 ### 置くファイルと名前・データ
 
