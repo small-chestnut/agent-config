@@ -21,6 +21,7 @@ NG = task_git.GitResult(1, "", "error")
 REJECTED = task_git.GitResult(1, "!\tHEAD:refs/heads/main\t[rejected] (fetch first)\n", "error")
 BRANCH = "claude/0001-a"
 DIRTY_CHECK = "status --porcelain --untracked-files=no"
+LOST = "既定のブランチに無いまま消えたコミット(利用者への報告に、id と題を書く):"
 
 
 def out(text):
@@ -157,18 +158,49 @@ class TaskGitTest(unittest.TestCase):
         self.assertLess(git.position(f"switch {BRANCH}"), git.position("merge --no-edit origin/main"))
         self.assertEqual(git.count("push"), 0)
 
-    def test_リモートの作業ブランチは既定のブランチにマージ済みのときだけ消す(self):
-        remote = out(f"abc\trefs/heads/{BRANCH}\n")
-        delete = f"push --porcelain origin --delete {BRANCH}"
-        merged = FakeGit({"ls-remote": remote})
-        unmerged = FakeGit({"ls-remote": remote, "merge-base --is-ancestor": NG})
+    def test_delete_branchに既定のブランチを渡すと何も消さずに済まなかったとする(self):
+        git = FakeGit({"ls-remote": out("abc\trefs/heads/main\n")})
 
-        self.assertEqual(self.run_command(merged, "delete-branch", BRANCH)[0], 0)
-        code, stdout, _ = self.run_command(unmerged, "delete-branch", BRANCH)
+        code, stdout, stderr = self.run_command(git, "delete-branch", "main")
 
-        self.assertIn(delete, merged.calls)
-        self.assertIn("merge-base --is-ancestor abc refs/remotes/origin/main", merged.calls)
-        self.assertEqual((code, unmerged.count("push")), (0, 0))
+        self.assertEqual((code, stdout), (1, ""))
+        self.assertIn("main", stderr)
+        self.assertEqual((git.count("branch"), git.count("push")), (0, 0))
+
+    def test_delete_branchは消すブランチのコミットの一覧を読めなければ何も消さずに済まなかったとする(self):
+        git = FakeGit({"ls-remote": out(f"abc\trefs/heads/{BRANCH}\n"), "log": NG})
+
+        code, stdout, _ = self.run_command(git, "delete-branch", BRANCH)
+
+        self.assertEqual((code, stdout), (1, ""))
+        self.assertEqual((git.count("branch"), git.count("push")), (0, 0))
+
+    def test_delete_branchは片方だけ消せなかったら残った場所にあるコミットを消えたコミットに書かない(self):
+        local, remote = f"refs/heads/{BRANCH}", "abc"
+        log = "log --format=%h %s"
+        upstream = "--not refs/remotes/origin/main"
+        logs = {
+            f"{log} {local} {upstream} {remote}": out("111 ローカルだけ\n"),
+            f"{log} {remote} {upstream} {local}": out("222 リモートだけ\n"),
+            "log": out("111 ローカルだけ\n222 リモートだけ\n333 両方\n"),
+        }
+        for failed, gone in (("push", "111 ローカルだけ"), ("branch -D", "222 リモートだけ")):
+            with self.subTest(failed=failed):
+                git = FakeGit({"ls-remote": out(f"{remote}\t{local}\n"), **logs, failed: NG})
+
+                code, stdout, _ = self.run_command(git, "delete-branch", BRANCH)
+
+                self.assertEqual(code, 0)
+                self.assertIn("消せなかった", stdout)
+                self.assertTrue(stdout.endswith(f"{LOST}\n{gone}\n"), stdout)
+
+    def test_reopen_taskはリモートの前の作業ブランチがマージ済みでなければ消さない(self):
+        git = FakeGit({"ls-remote": out(f"abc\trefs/heads/{BRANCH}\n"), "merge-base --is-ancestor": NG})
+
+        code, stdout, _ = self.run_command(git, "reopen-task", BRANCH, "rev1", "del1")
+
+        self.assertEqual((code, git.count("push")), (0, 0))
+        self.assertIn("merge-base --is-ancestor abc refs/remotes/origin/main", git.calls)
         self.assertIn("マージしていない", stdout)
 
     def test_マージのrevertのpushが断られたらfetchからやり直す(self):

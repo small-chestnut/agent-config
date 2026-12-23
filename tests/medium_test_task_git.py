@@ -57,6 +57,14 @@ class TaskGitTest(unittest.TestCase):
     def local_branches(self):
         return self.git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
 
+    def delete_branch_everywhere(self):
+        """delete-branch で作業ブランチがローカルとリモートの両方から消えることを確かめ、標準出力を返す。"""
+        result = self.run_script("delete-branch", BRANCH)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(BRANCH, self.local_branches())
+        self.assertNotIn(BRANCH, self.remote_branches())
+        return result.stdout
+
     def test_番号を振ったチケットがリモートの既定のブランチに載り動かす前のブランチに戻る(self):
         self.commit("docs/tasks/0003-old.md", "# 0003-old 古い\n")
         self.git("rm", "-q", "docs/tasks/0003-old.md")
@@ -95,20 +103,16 @@ class TaskGitTest(unittest.TestCase):
         self.assertEqual(self.run_script("merge-task", "0001-a").returncode, 0)
         self.git("switch", BRANCH)
 
-        result = self.run_script("delete-branch", BRANCH)
+        self.assertNotIn("消えたコミット", self.delete_branch_everywhere())
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn(BRANCH, self.local_branches())
-        self.assertNotIn(BRANCH, self.remote_branches())
-
-    def test_マージしていないリモートのブランチは消さない(self):
+    def test_マージしていない作業ブランチもローカルとリモートから消し消えたコミットのidと題を出す(self):
         self.make_work_branch()
+        lost = self.git("log", "-1", "--format=%h %s")
 
-        result = self.run_script("delete-branch", BRANCH)
+        stdout = self.delete_branch_everywhere()
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(BRANCH, self.remote_branches())
-        self.assertIn("マージしていない", result.stdout)
+        self.assertTrue(stdout.endswith(
+            f"既定のブランチに無いまま消えたコミット(利用者への報告に、id と題を書く):\n{lost}\n"), stdout)
 
 
 if __name__ == "__main__":
