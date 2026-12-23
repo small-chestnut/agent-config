@@ -6,6 +6,7 @@
 import re
 import subprocess
 import sys
+from itertools import combinations
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -77,6 +78,10 @@ class Repo:
         pairs = (line.split("\t") for line in lines)
         return {ref.removeprefix("refs/heads/"): commit for commit, ref in pairs}
 
+    def is_merged(self, commit):
+        """commit が既定のブランチの履歴にあるか。"""
+        return self.git(["merge-base", "--is-ancestor", commit, f"refs/remotes/{self.upstream}"]).returncode == 0
+
     def has_conflicts(self):
         return bool(self.must("ls-files", "--unmerged"))
 
@@ -102,16 +107,9 @@ def find_default_branch(git, remote):
 def push(repo, delete=None):
     """このスクリプトの push は、すべてここを通る。強制の push の引数は作らない。(ADR 0179-1)
 
-    delete が無ければ、HEAD を既定のブランチに push する。delete は(ブランチ, その先端のコミット)で、
-    先端が既定のブランチの履歴にあるときだけ、リモートのブランチを消す。無ければ push せずに None を返す。
+    delete が無ければ、HEAD を既定のブランチに push する。あれば、その名前のリモートのブランチを消す。
     """
-    if delete is None:
-        target = [f"HEAD:{repo.default}"]
-    else:
-        branch, tip = delete
-        if repo.git(["merge-base", "--is-ancestor", tip, f"refs/remotes/{repo.upstream}"]).returncode != 0:
-            return None
-        target = ["--delete", branch]
+    target = [f"HEAD:{repo.default}"] if delete is None else ["--delete", delete]
     return repo.git(["push", "--porcelain", repo.remote, *target])
 
 
@@ -250,31 +248,60 @@ def take_in_default(repo, branch, merged):
                taken, EXIT_CONFLICT)
 
 
-def delete_work_branch(repo, branch):
-    """ローカルとリモートにある branch を消す。あった場所ごとの、消せなかった理由(消せたら None)を返す。"""
-    remote_branches = repo.remote_branches()
-    reasons = {}
+def work_branch_tips(repo, branch):
+    """branch がある場所(ローカル・リモート)ごとの、先端を指すもの。"""
+    tips = {}
     if repo.has_local_branch(branch):
-        result = repo.git(["branch", "-d", branch])
-        reasons[LOCAL] = None if result.returncode == 0 else result.stderr.strip()
+        tips[LOCAL] = f"refs/heads/{branch}"
+    remote_branches = repo.remote_branches()
     if branch in remote_branches:
-        result = push(repo, delete=(branch, remote_branches[branch]))
-        if result is None:
-            reasons[repo.remote] = "マージしていない"
-        else:
-            reasons[repo.remote] = None if result.returncode == 0 else (result.stdout + result.stderr).strip()
-    return reasons
+        tips[repo.remote] = remote_branches[branch]
+    return tips
+
+
+def delete_at(repo, place, branch, local_flag):
+    """place にある branch を消す。消せなかった理由(消せたら None)を返す。"""
+    if place == LOCAL:
+        result = repo.git(["branch", local_flag, branch])
+    else:
+        result = push(repo, delete=branch)
+    return None if result.returncode == 0 else (result.stdout + result.stderr).strip()
+
+
+def commits_lost_by_deleting(repo, tips):
+    """消す場所の組み合わせごとの、消えるコミットの一覧(1行に「<短い id> <題>」)。
+
+    消えるコミットは、消す場所の先端からたどれて、既定のブランチからも、残る場所の先端からもたどれないもの。
+    """
+    lost = {}
+    for count in range(1, len(tips) + 1):
+        for places in combinations(tips, count):
+            gone = [tips[place] for place in places]
+            kept = [tip for place, tip in tips.items() if place not in places]
+            lost[places] = repo.must("log", "--format=%h %s", *gone, "--not", f"refs/remotes/{repo.upstream}", *kept)
+    return lost
 
 
 def delete_branch(git, branch):
+    """既定のブランチにマージしたかに関わらず消し、既定のブランチに無いまま消えたコミットを出力に書く。(ADR 0211-1)"""
     repo = Repo(git)
+    if branch == repo.default:
+        raise Stop(f"{branch} は既定のブランチなので、消していない。")
     repo.must("fetch", repo.remote)
     repo.must("switch", "--detach", repo.upstream)
-    for place, reason in delete_work_branch(repo, branch).items():
+    tips = work_branch_tips(repo, branch)
+    lost = commits_lost_by_deleting(repo, tips)
+    deleted = []
+    for place in tips:
+        reason = delete_at(repo, place, branch, "-D")
         if reason is None:
+            deleted.append(place)
             print(f"消した: {place}の {branch}")
         else:
             print(f"消せなかった: {place}の {branch}: {reason}")
+    commits = lost.get(tuple(deleted))
+    if commits:
+        print(f"既定のブランチに無いまま消えたコミット(利用者への報告に、id と題を書く):\n{commits}")
 
 
 def revert(repo, *args):
@@ -301,7 +328,12 @@ def reopen_task(git, branch, revert_commit, ticket_commit):
     repo.must("switch", "--no-track", "-c", reopened, repo.upstream)
     revert(repo, revert_commit)
     revert(repo, ticket_commit)
-    reasons = delete_work_branch(repo, branch)
+    reasons = {}
+    for place, tip in work_branch_tips(repo, branch).items():
+        if place != LOCAL and not repo.is_merged(tip):
+            reasons[place] = "マージしていない"
+        else:
+            reasons[place] = delete_at(repo, place, branch, "-d")
     current = reopened
     if reasons.get(LOCAL) is None:
         repo.must("branch", "-m", reopened, branch)

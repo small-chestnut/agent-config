@@ -294,15 +294,6 @@ def tokens_of(segment: str, *, shell: str | None) -> list[str]:
     return tokens
 
 
-def moves_folder(segments: list[str], *, shell: str | None) -> bool:
-    """区切ったコマンドのどれかが、フォルダを移るコマンドか。"""
-    for segment in segments:
-        tokens = tokens_of(segment, shell=shell)
-        if tokens and tokens[0].lower() in FOLDER_COMMANDS:
-            return True
-    return False
-
-
 def _git_tokens(segment: str, shell: str | None) -> tuple[list[str], int] | None:
     """1つのコマンドが git なら、(トークン, サブコマンドの位置)。そうでなければ None。"""
     tokens = tokens_of(segment, shell=shell)
@@ -312,12 +303,6 @@ def _git_tokens(segment: str, shell: str | None) -> tuple[list[str], int] | None
     while i < len(tokens) and tokens[i].startswith("-"):
         i += 2 if tokens[i] in VALUE_OPTIONS else 1
     return tokens, i
-
-
-def git_options(segment: str, *, shell: str | None) -> list[str]:
-    """1つのコマンドが git なら、サブコマンドの前の大域オプション(値も含む)。そうでなければ空。"""
-    found = _git_tokens(segment, shell)
-    return [] if found is None else found[0][1:found[1]]
 
 
 def git_args(segment: str, *, shell: str | None) -> list[str] | None:
