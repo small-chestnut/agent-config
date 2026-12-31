@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: なし
+- 利用者待ち: 目的の文の後半が、リポジトリの決まりとぶつかる。どちらを直すかの答え [0214-allow-git-restore SE](#local_2ee82d02-e61d-4eeb-bc5d-7c1cd066fc35)
 - [x] 1. やり方を決める(完了条件: 通す範囲と「なぜ」を利用者が決める)
 - [ ] 2. Claude が途中の変更を捨てても、フックで止まらない(依存: 1)(完了条件: R1-1・R2-1・R2-2 に合う)
 - [ ] 3. この PC の設定でも止まらない(依存: 2)(完了条件: R3-1 に合う)
@@ -27,7 +27,7 @@ PC: Reo-Desktop
 
 ### R2 作業ツリーの変更を捨てる git の操作で止まらない
 
-- 要件: Claude が `git restore`・`git reset --hard`・`git checkout -- <パス>` を走らせても、フックが聞かず、止めない。`git clean`・`git stash drop`・`git stash clear` は、今のまま止める。
+- 要件: Claude が `git restore`・`git reset --hard`・`git checkout -- <パス>` を走らせても、フックが聞かず、止めない。`git clean` と、Bash の `git stash drop`・`git stash clear` は、今のまま止める。
 - 決定者: 利用者
 - なぜ: R1 と同じ。
 - 受け入れ条件 R2-1: 3つの操作をフックに渡すと、Bash でも PowerShell でも、何も出さずに終わる。
@@ -71,7 +71,7 @@ PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/de
 
 ### 手順
 
-1. SE が、規則の文の2つの見出しを直してコミットする(R1)。
+1. SE が、規則の文の2つの見出しを直してコミットする(R1)。見出しの文は、番号の「(ADR 0214-1)」を除いて `claude/skills/prompt-structure/ask_rule_line_meaning_in_fresh_sessions.py` で新しい3つのセッションに読ませ、R1-1 を確かめる(2027-01-01 に設計の文で走らせ、3つとも R1-1 のとおりに答えた。文を変えたら、もう一度走らせる)。
 2. PG が、agent-config の PG の分を、テストから先に直してコミットし、push する(R2)。
 3. PG が、reo-config の PG の分を直し、そのフォルダで small と medium のテストと `python scripts/lint.py` を通してから、コミットして push する(R3)。`~/.claude/settings.json` は直接書き換えない。
 4. QA の承認の後、SE が agent-config をマージしてインストールし、次に reo-config を同じ規約でマージしてインストールする(R2・R3)。
@@ -99,6 +99,6 @@ reo-config にはテストを足さない。5行を消すだけで、後の変�
 
 設計レビュー(1回目)
 
-- [ ] 仕様と ADR 0214-2 が、今の判定と食い違う。仕様(agent-config の `docs/specs/block_irreversible_operations.py.md` の8行目と、reo-config の `docs/specs/user-settings.json.md` の12行目)は、シェルを限らずに `git stash drop`・`git stash clear` を止めると書き、ADR 0214-2 の「決めたこと」は「今のまま止める」と書く。止める規則があるのは Bash だけで、フックに PowerShell の `git stash drop`・`git stash clear` を渡すと何も出さない(ADR 0146-1 の前提3にも同じ事実がある)。R2-2 は判定を今と同じにする要件なので、合わせるのは文書の方。
-- [ ] 受け入れ条件 R1-1 を確かめる行が、設計に無い。手順にもテスト一覧にも、目的の文だけを新しい3つのセッションに読ませて答えを見る所が無く、手順5は R2・R3 しか確かめない。
+- [x] 仕様と ADR 0214-2 が、今の判定と食い違う。仕様(agent-config の `docs/specs/block_irreversible_operations.py.md` の8行目と、reo-config の `docs/specs/user-settings.json.md` の12行目)は、シェルを限らずに `git stash drop`・`git stash clear` を止めると書き、ADR 0214-2 の「決めたこと」は「今のまま止める」と書く。止める規則があるのは Bash だけで、フックに PowerShell の `git stash drop`・`git stash clear` を渡すと何も出さない(ADR 0146-1 の前提3にも同じ事実がある)。R2-2 は判定を今と同じにする要件なので、合わせるのは文書の方。
+- [x] 受け入れ条件 R1-1 を確かめる行が、設計に無い。手順にもテスト一覧にも、目的の文だけを新しい3つのセッションに読ませて答えを見る所が無く、手順5は R2・R3 しか確かめない。
 - [ ] (安全の原則に関わるので、修正は頼まず SE に通知)目的の文の後半「一時的な変更は、利用者に確かめずに捨てられる」が、リポジトリの CLAUDE.md の「全体の CLAUDE.md の安全の原則には、deny とフックに届く前に安全な行動を選ばせる文だけを置く」とぶつかる。この後半は、安全な行動を選ばせる文でなく、確かめずにしてよいことを言う文。設計と ADR 0214-1 は、この規則に触れていない。

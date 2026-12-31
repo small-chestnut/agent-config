@@ -9,14 +9,14 @@
 ## 前提
 
 1. フック `block_irreversible_operations.py` は、`git restore` を利用者に聞き、`git reset --hard` と、Bash の `git checkout -- <パス>` を止める。利用者の PC の `settings.json`(reo-config の `owner/user-settings.json` の写し)にも、同じ規則がある。
-2. PowerShell の `git checkout --` と、`--` の無い `git checkout <パス>` は、前から止めていない。
+2. PowerShell の `git checkout --`・`git stash drop`・`git stash clear` と、どちらのシェルの `--` の無い `git checkout <パス>` も、前から止めていない。
 3. `git reset --hard` で外れたコミットは、reflog に残り、`git gc` が消すまで戻せる(https://git-scm.com/docs/git-gc)。コミットしていない変更は戻せない。
 4. `git stash` の中身は、同じリポジトリの全部の worktree で共用する(https://git-scm.com/docs/git-worktree)。
 5. `git clean` は、`-x` か `-X` を付けると、git に入れていない設定ファイルなど、`.gitignore` に当たるファイルも消す(https://git-scm.com/docs/git-clean)。
 
 ## 決めたこと
 
-`git restore`・`git reset --hard`・`git checkout -- <パス>` を、フックと利用者の PC の `settings.json` の規則から外し、`git clean`・`git stash drop`・`git stash clear` は、今のまま止める。
+`git restore`・`git reset --hard`・`git checkout -- <パス>` を、フックと利用者の PC の `settings.json` の規則から外し、`git clean` と、Bash の `git stash drop`・`git stash clear` を止める今の規則は残す。
 
 ## 捨てた案
 
