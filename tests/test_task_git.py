@@ -248,6 +248,36 @@ class TaskGitTest(unittest.TestCase):
             self.assertEqual((code, git.calls), (1, [DIRTY_CHECK]), argv)
             self.assertIn("コミットしていない変更", stderr)
 
+    def assert_only_usage(self, argv):
+        git = FakeGit()
+
+        code, stdout, stderr = self.run_command(git, *argv)
+
+        self.assertEqual((code, stdout, git.calls), (1, "", []), argv)
+        self.assertIn("使い方:", stderr)
+
+    def test_どのサブコマンドもハイフンで始まる引数があればgitを走らせずに使い方を出す(self):
+        commands = [*self.all_commands(), ["number-ticket", "new-name", str(self.draft), "--dir", "docs/tasks"]]
+        for option in ("--help", "-h"):
+            self.assert_only_usage([option])
+            for argv in commands:
+                self.assert_only_usage([argv[0], option])
+                self.assert_only_usage([*argv, option])
+                for place in range(1, len(argv)):
+                    self.assert_only_usage([*argv[:place], option, *argv[place + 1:]])
+
+    def test_タスク名に番号が無ければgitを走らせずに使い方を出す(self):
+        for command in ("start-task", "merge-task"):
+            for task in ("help", ""):
+                self.assert_only_usage([command, task])
+
+    def test_ほかのリポジトリの形のタスク名でもマージする(self):
+        git = FakeGit()
+
+        code, _, stderr = self.run_command(git, "merge-task", "管理番号3989（R-2129）")
+
+        self.assertEqual((code, git.count("push")), (0, 1), stderr)
+
     def all_commands(self):
         return [
             ["number-ticket", "new-name", str(self.draft)],
