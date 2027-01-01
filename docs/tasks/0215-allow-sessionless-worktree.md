@@ -1,6 +1,6 @@
 # 0215-allow-sessionless-worktree セッションを開かない作業フォルダ(worktree)を作るときは、フックで止めない
 
-ステータス: 実装レビュー中
+ステータス: 実装レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -95,3 +95,4 @@ Claude が、セッションを開かない worktree を git で作るときは�
 - [x] 設計(R2、止めたときに返す文・仕様の「`use_worktree` が `true` のとき…止めない」): 返す文は `use_worktree: true` にするとだけ言い、`cwd` をどうするかを言わないので、読んだ Claude は、`cwd` を git の worktree のままにして `true` にするとも、`cwd` を外すか本体のフォルダにするとも読める。前者で呼び直すとフックは通すが、信頼の記録の無いフォルダを `cwd` に渡して `true` にしたときに利用者が信頼を聞かれないことは、ADR 0215-1 の前提に無い(前提が調べたのは `use_worktree: false` だけ)。聞かれるなら、R2 の「なぜ」を果たさない。
 - [x] 設計(R2、仕様の `cwd` の読み方): `start_session` の `cwd` は、絶対パスのほかに `~/` で始まるパスも受け取る(`start_session` の引数の説明)。仕様に `~` をホームのフォルダに展開することが無く、`~/` で渡した git の worktree は `.git` が見つからずに、止まらない。
 - [x] Nit: 手順4の2: `--allowedTools` が `Bash(git worktree add *)` だけなので、Windows で Claude が PowerShell ツールを選ぶと、フックでなく許可の確認で `git worktree add` が走らず、R1-1 を確かめられない。
+- 実装(98c2221): 直さないと承認できない指摘なし
