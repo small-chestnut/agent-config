@@ -23,5 +23,5 @@
 - 全体の CLAUDE.md は、目的「利用者の意図が、取り違えられたり、知らないうちに覆されたりしない」と、その下にあった2つの規則(二通りに読める発言は1回だけ聞く・採用した ADR の理由と逆向きの依頼は撤回するかを1回だけ聞く)を、消したままにする。(ADR 0126-2・0140-1)
 - main にマージか revert を push した SE は、その push の GitHub Actions のジョブ `publish-plugin` が終わった後に、`claude plugin marketplace update agent-config` と `claude plugin update agent-config@agent-config` を走らせる。(ADR 0191-2)
 - このリポジトリには、誰にでも寄与するものだけを置く。(ADR 0189-1・0191-1)
-- task-team の skill(task-team・task-team-lead・task-team-se・task-team-pg・task-team-qa)で、ある作業をする役割を変えたタスクの SE は、マージの後のインストールを終えたら、`~/.claude/projects/` の下の全部のプロジェクトの自動メモリのうち、前の役割がその作業をすると書いた所を今の役割に直し(直すと何も残らないメモリは消し、`MEMORY.md` のその行も合わせ)、マージしたことを PL に知らせる通知に、変えた作業・前の役割・今の役割と、変えた skill の名前を書く。(ADR 0176-1)
-- PL は、SE がマージの通知に、変えた作業・前の役割・今の役割と skill の名前を書いてきたら、そのターンで、`list_sessions`(linked)のうち、そのタスクのチームを除き、アーカイブしていない SE・PG・QA の全部に、それを言い換えずに送って、前に送った依頼文とぶつかる所はこれに従い、その skill のうち自分の役割のものと task-team を読み直すよう添え、自分も task-team と task-team-lead を読み直す。(ADR 0176-1)
+- task-team の skill(task-team・task-team-lead・task-team-se・task-team-pg・task-team-qa)で、ある作業をする役割を変えたタスクの SE は、マージの後のインストールを終えたら、`~/.claude/projects/` の下の全部のプロジェクトの自動メモリのうち、前の役割がその作業をすると書いた所を今の役割に直し(直すと何も残らないメモリは消し、`MEMORY.md` のその行も合わせ)、タスクが終わったことを PL に知らせる通知に、変えた作業・前の役割・今の役割と、変えた skill の名前を書く。(ADR 0176-1)
+- PL は、SE が終わりの通知に、変えた作業・前の役割・今の役割と skill の名前を書いてきたら、そのターンで、`list_sessions`(linked)のうち、そのタスクのチームを除き、アーカイブしていない SE・PG・QA の全部に、それを言い換えずに送って、前に送った依頼文とぶつかる所はこれに従い、その skill のうち自分の役割のものと task-team を読み直すよう添え、自分も task-team と task-team-lead を読み直す。(ADR 0176-1)
