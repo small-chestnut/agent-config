@@ -1,6 +1,6 @@
 # 0214-allow-git-restore git restore を、利用者に確かめずに通す
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -91,6 +91,10 @@ reo-config にはテストを足さない。行を消すだけで、後の変更
 ### サブタスクの前提
 
 ## 実装
+
+- 直したもの: `tests/test_block_irreversible_operations.py`(テスト一覧の5行)と `README.md` の 25 行目。フックと設定のファイルには触っていない。
+- small と medium の全部(`python -m unittest discover -s tests -p "*test_*.py"`): 318 件が成功。
+- `python scripts/lint.py`: 成功。
 
 ## レビュー
 

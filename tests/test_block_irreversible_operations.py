@@ -33,7 +33,7 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
         cases = [
             ("Bash", {"command": "rm -rf x"}),
             ("Bash", {"command": "cd a && rm -r b"}),
-            ("Bash", {"command": "git reset --hard"}),
+            ("Bash", {"command": "git stash drop"}),
             ("PowerShell", {"command": "Remove-Item -Recurse x"}),
             ("PowerShell", {"command": "git clean -fd"}),
         ]
@@ -48,11 +48,12 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
             "取り返しのつかない操作なので止めた(当たった規則: Bash(rm -r*))。消すなら `trash` を使う。"
             "それでも要る操作なら、利用者に、自分で実行してもらう。")
 
-    def test_聞く例(self):
-        found = run("Bash", {"command": "git restore x"})
-        self.assertEqual(found["permissionDecision"], "ask")
-        self.assertEqual(found["permissionDecisionReason"],
-                         "元に戻せないことがある操作なので、利用者に確かめる(当たった規則: Bash(git restore *))。")
+    def test_変更を捨てるgitの操作は何も出さない(self):
+        """ADR 0214-2"""
+        for tool in ("Bash", "PowerShell"):
+            for command in ("git restore x", "git reset --hard", "git checkout -- x"):
+                with self.subTest(tool=tool, command=command):
+                    self.assertIsNone(run(tool, {"command": command}))
 
     def test_設定ファイルを書くときは聞く(self):
         reason = "Claude Code の設定(許可の規則・フックなど)を変える操作なので、利用者に確かめる(当たった規則: {rule})。"
@@ -69,7 +70,7 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
                 self.assertEqual(found["permissionDecisionReason"], reason.format(rule=rule))
 
     def test_止める規則と聞く規則の両方に当たれば止める(self):
-        self.assertEqual(decision("Bash", {"command": "git restore x; rm -r y"}), "deny")
+        self.assertEqual(decision("Bash", {"command": "git push --force-with-lease; rm -r y"}), "deny")
 
     def test_force_pushは書き方に関わらず止めて当たった引数を理由に書く(self):
         both = [
@@ -84,7 +85,6 @@ class 取り返しのつかない操作を止める(unittest.TestCase):
             ("git push --prune origin", "--prune"),
             ("git push -df origin x", "-df"),
             ("git push --force-with-lease; git push -f", "-f"),
-            ("git restore x; git push -f", "-f"),
         ]
         cases = [(tool, *case) for tool in ("Bash", "PowerShell") for case in both]
         cases.append(("PowerShell", "Get-ChildItem C:\\x\\; git push --force origin main", "--force"))
