@@ -18,7 +18,7 @@
 - lint は、`python scripts/lint.py`。(ADR 0141-1)
 - プラグインを試すのは、`python scripts/build_plugin.py <出力先>` の後に `claude --plugin-dir <出力先>/plugin`。(ADR 0190-6)
 - ADR の「対象」に書くモジュールの名前は、skill の名前か hooks のファイル名。いくつもに及ぶなら「全体」。
-- 全体の CLAUDE.md の安全の原則には、deny とフックに届く前に安全な行動を選ばせる文だけを置く。
+- 全体の CLAUDE.md の安全の原則には、deny とフックに届く前に安全な行動を選ばせる文と、利用者に確かめずに消してよいファイルや変更を示す文だけを置く。(ADR 0214-1)
 - 全体の CLAUDE.md には、利用者が頼んだ本番の作業を断らせる文を置かない。
 - 全体の CLAUDE.md は、目的「利用者の意図が、取り違えられたり、知らないうちに覆されたりしない」と、その下にあった2つの規則(二通りに読める発言は1回だけ聞く・採用した ADR の理由と逆向きの依頼は撤回するかを1回だけ聞く)を、消したままにする。(ADR 0126-2・0140-1)
 - main にマージか revert を push した SE は、その push の GitHub Actions のジョブ `publish-plugin` が終わった後に、`claude plugin marketplace update agent-config` と `claude plugin update agent-config@agent-config` を走らせる。(ADR 0191-2)
