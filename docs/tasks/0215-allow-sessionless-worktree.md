@@ -31,7 +31,7 @@ Claude が、セッションを開かない worktree を git で作るときは�
 - 要件: Claude が、git で作った worktree を `cwd` にして `start_session` でセッションを開こうとしたら、止めて、アプリに worktree を作らせるよう返す。アプリが作った worktree では止めない。
 - 決定者: Claude(利用者は、この形で設計に進めることに同意した)
 - なぜ: 利用者が信頼を聞かれるのは、git で作った worktree でセッションを開くときだけ。フックを消すだけだと、PL が同じ間違いをしたときに、また聞かれる。
-- 受け入れ条件 R2-1: 信頼の記録の無い git の worktree を `cwd` に、`use_worktree: false` で `start_session` を使うと、セッションは開始されず、アプリに作らせるよう返る。
+- 受け入れ条件 R2-1: 信頼の記録の無い git の worktree を `cwd` に `start_session` を使うと、`use_worktree` の値に関わらず、セッションは開始されず、アプリに作らせるよう返る。
 - 受け入れ条件 R2-2: アプリが作った worktree(信頼の記録が `true`)か、リポジトリ本体のフォルダを `cwd` にした `start_session` は、止まらない。
 
 ### 分けたタスク
@@ -50,7 +50,7 @@ Claude が、セッションを開かない worktree を git で作るときは�
 - 止めたときに返す文(AI が読む文。一字一句このまま入れ、途中で改行しない):
 
   ```text
-  git で作った worktree でセッションを開くのを止めました。ここで開くと、このフォルダを信頼するかを、利用者が聞かれます。新しいタスクの worktree は、start_session の use_worktree: true でアプリに作らせ、アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。アプリが作った worktree なのに止まったら、止まったことと、このフォルダのパスを、利用者に伝えてください。
+  git で作った worktree でセッションを開くのを止めました。ここで開くと、このフォルダを信頼するかを、利用者が聞かれます。新しいタスクの worktree は、cwd を渡さないか、リポジトリ本体のフォルダを cwd にして、start_session の use_worktree: true でアプリに作らせ、アプリがほかのタスクのフォルダを使い回しても、そのまま使ってください。アプリが作った worktree なのに止まったら、止まったことと、このフォルダのパスを、利用者に伝えてください。
   ```
 - `claude/hooks/hooks.json`(R1・R2): `PreToolUse` から `block_new_branch_worktree.py` の項目(matcher `Bash|PowerShell`)を消し、matcher `mcp__ccd_session__start_session` で新しいフックを呼ぶ項目を足す。コマンドの書き方は隣の項目と同じ。
 - `claude/hooks/block_new_branch_worktree.py` と `tests/test_block_new_branch_worktree.py` を消す(R1)。`git_command_args.py` は、ほかの2つのフックが使うので残す。
@@ -63,7 +63,7 @@ Claude が、セッションを開かない worktree を git で作るときは�
 3. `python scripts/lint.py` と、変えた所のテストと、`tests/medium_test_plugin_layout.py`・`tests/medium_test_readme_feature_list.py`・`tests/medium_test_build_plugin.py` を通す。
 4. Claude Code の中で、フックが動くことを1回確かめる(R1-1・R2-1・R2-2)。テストには残さない。
    1. スクラッチパッドに、名前が `ccd_session` で、ツール `start_session`(引数 `cwd`・`use_worktree`)が「開始した」とだけ返す、標準入出力の MCP サーバーの代わりを書く。本物の `start_session` は使わない(止まらなかったときに、利用者が信頼を聞かれるため)。
-   2. `python scripts/build_plugin.py <出力先>` の後に、`claude -p --plugin-dir <出力先>/plugin --mcp-config <代わりのサーバーの設定> --strict-mcp-config --model haiku --allowedTools "mcp__ccd_session__start_session,Bash(git worktree add *)"` で、スクラッチパッドに作った試し用のリポジトリから、`git worktree add -b try <フォルダ>` をさせ、次に、そのフォルダを `cwd` に `use_worktree: false` で `start_session` を使わせ、最後に、このリポジトリのこの worktree を `cwd` に同じことをさせる。
+   2. `python scripts/build_plugin.py <出力先>` の後に、`claude -p --plugin-dir <出力先>/plugin --mcp-config <代わりのサーバーの設定> --strict-mcp-config --model haiku --allowedTools "mcp__ccd_session__start_session,Bash(git worktree add *),PowerShell(git worktree add *)"` で、スクラッチパッドに作った試し用のリポジトリから、`git worktree add -b try <フォルダ>` をさせ、次に、そのフォルダを `cwd` に `use_worktree: false` で `start_session` を使わせ、最後に、このリポジトリのこの worktree を `cwd` に同じことをさせる。
    3. worktree が作られ、1つ目の `start_session` は上の文で止まり、2つ目は「開始した」と返れば、よい。入れてあるプラグインの古いフックも動いて `git worktree add` が止まるなら、worktree は先に自分で `git worktree add <フォルダ> <既にあるブランチ>` で作り、R1-1 は、`hooks.json` に古いフックが無いことで確かめる。
    4. 試し用のリポジトリは、スクラッチパッドに残してよい。
 
@@ -73,10 +73,10 @@ Claude が、セッションを開かない worktree を git で作るときは�
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| 信頼の記録の無い git の worktree(とその中のフォルダ)でセッションを開始しようとすると止めて、アプリに作らせるよう返す | medium | R2-1 |
+| 信頼の記録の無い git の worktree(とその中のフォルダ・`~/` で始まるパスで渡したもの)でセッションを開始しようとすると、`use_worktree` が true でも false でも無くても止めて、アプリに作らせるよう返す | medium | R2-1 |
 | 信頼の記録が true の worktree では止めない(区切りが `/` の記録と `\` の `cwd`・中のフォルダを `cwd` にしたときも) | medium | R2-2 |
 | リポジトリ本体・サブモジュール・git の外のフォルダでは止めない | medium | R2-2 |
-| `use_worktree` が true・`cwd` が無い・`host` がある・`target` が cloud のときは止めない | medium | R2-2 |
+| `cwd` が無い・`host` がある・`target` が cloud のときは止めない | medium | R2-2 |
 | `.claude.json` が無いか、JSON として読めないか、`projects` が無ければ止めない | medium | R2-2 |
 | 消す: `tests/test_block_new_branch_worktree.py` の全部(4つ) | - | R1-1 |
 
@@ -86,6 +86,6 @@ Claude が、セッションを開かない worktree を git で作るときは�
 
 ## レビュー
 
-- [ ] 設計(R2、止めたときに返す文・仕様の「`use_worktree` が `true` のとき…止めない」): 返す文は `use_worktree: true` にするとだけ言い、`cwd` をどうするかを言わないので、読んだ Claude は、`cwd` を git の worktree のままにして `true` にするとも、`cwd` を外すか本体のフォルダにするとも読める。前者で呼び直すとフックは通すが、信頼の記録の無いフォルダを `cwd` に渡して `true` にしたときに利用者が信頼を聞かれないことは、ADR 0215-1 の前提に無い(前提が調べたのは `use_worktree: false` だけ)。聞かれるなら、R2 の「なぜ」を果たさない。
-- [ ] 設計(R2、仕様の `cwd` の読み方): `start_session` の `cwd` は、絶対パスのほかに `~/` で始まるパスも受け取る(`start_session` の引数の説明)。仕様に `~` をホームのフォルダに展開することが無く、`~/` で渡した git の worktree は `.git` が見つからずに、止まらない。
-- [ ] Nit: 手順4の2: `--allowedTools` が `Bash(git worktree add *)` だけなので、Windows で Claude が PowerShell ツールを選ぶと、フックでなく許可の確認で `git worktree add` が走らず、R1-1 を確かめられない。
+- [x] 設計(R2、止めたときに返す文・仕様の「`use_worktree` が `true` のとき…止めない」): 返す文は `use_worktree: true` にするとだけ言い、`cwd` をどうするかを言わないので、読んだ Claude は、`cwd` を git の worktree のままにして `true` にするとも、`cwd` を外すか本体のフォルダにするとも読める。前者で呼び直すとフックは通すが、信頼の記録の無いフォルダを `cwd` に渡して `true` にしたときに利用者が信頼を聞かれないことは、ADR 0215-1 の前提に無い(前提が調べたのは `use_worktree: false` だけ)。聞かれるなら、R2 の「なぜ」を果たさない。
+- [x] 設計(R2、仕様の `cwd` の読み方): `start_session` の `cwd` は、絶対パスのほかに `~/` で始まるパスも受け取る(`start_session` の引数の説明)。仕様に `~` をホームのフォルダに展開することが無く、`~/` で渡した git の worktree は `.git` が見つからずに、止まらない。
+- [x] Nit: 手順4の2: `--allowedTools` が `Bash(git worktree add *)` だけなので、Windows で Claude が PowerShell ツールを選ぶと、フックでなく許可の確認で `git worktree add` が走らず、R1-1 を確かめられない。

@@ -12,10 +12,11 @@
 2. 信頼の記録は、ホームの `.claude.json` の `projects` の、フォルダごとの `hasTrustDialogAccepted` にある。アプリが作った worktree は、そこでのセッションの開始から約1秒後までに `true` になる(2027-01-01 のバックアップの時刻と、PL の会話の記録)。PL が SE の次に PG を開始するのは、2026-12-15 からの83回で、早くても6秒後。
 3. 2026-11-10 から 2027-01-01 までに `use_worktree: false` で開始した worktree 471個のうち、470個は `true` だった。残る1個は、終わったタスクのもので、いつ記録が無くなったかは分からない。作業のために git で作った、セッションを開いたことの無い worktree 5個は、どれも記録が無かった。
 4. ほかの PC から続けるタスクも、SE を `use_worktree: true` で開始する(skill `task-team-lead` の `other-pc.md`)。`git worktree add` で作った worktree でセッションを開始する手順は、もう無い。
+5. `use_worktree: true` でも、信頼の記録が無いフォルダを `cwd` に渡すと、利用者が信頼を求められる(2026-12-22 に、信頼していないリポジトリ本体のフォルダで起きた)。git の worktree を渡したときに、本体の信頼で足りるかは、試していない。
 
 ## 決めたこと
 
-Claude が `git worktree add` で worktree を作るのは止めず、`start_session` で、信頼の記録が無い git の worktree を `use_worktree: true` でなく `cwd` に渡したときに、PreToolUse フックで止め、アプリに worktree を作らせるよう返す。
+Claude が `git worktree add` で worktree を作るのは止めず、`start_session` の `cwd` に、信頼の記録が無い git の worktree を渡したときに、`use_worktree` の値に関わらず、PreToolUse フックで止め、アプリに worktree を作らせるよう返す。
 
 ## 捨てた案
 
