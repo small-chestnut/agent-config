@@ -1,6 +1,6 @@
 """claude/hooks/load_admin_repo_rules.py が、利用者が管理者相当のリポジトリでだけ、規則のファイルを読ませるテスト。
 
-仕様は docs/specs/load_admin_repo_rules.py.md。(ADR 0189-2)
+仕様は docs/specs/load_admin_repo_rules.py.md。(ADR 0189-2・0216-3)
 フックの main() を同じプロセスの中で呼び、git と gh は run_command を差し替えるので、small。
 実行(この階層で): python -m unittest discover -s tests
 """
@@ -82,6 +82,17 @@ class 管理者相当のリポジトリ(unittest.TestCase):
         context = context_of(run_hook(fake_commands({})))
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", context)
         self.assertIn(f"python {PLUGIN_ROOT}/skills/task-team-se/task_git.py", context)
+
+    def test_圧縮の後は_新しい版の規則とパスを渡す(self):
+        new = Path("/versions/new")
+        texts = {new / "hooks" / "admin_repo_rules.md": "新しい規則 ${CLAUDE_PLUGIN_ROOT}/x\n"}
+        with (mock.patch.object(lar, "latest_plugin_root", lambda root: new),
+              mock.patch.object(Path, "read_text", lambda path, **_: texts.get(path, RULES_TEXT))):
+            for source, expected in (("compact", "新しい規則 /versions/new/x"), ("startup", RULES),
+                                     ("resume", RULES), ("clear", RULES)):
+                with self.subTest(source=source):
+                    out = run_hook(fake_commands({}), {"cwd": "/work/repo", "source": source})
+                    self.assertEqual(context_of(out), expected)
 
     def test_規則のファイルは管理者相当のときの文で始まる(self):
         self.assertTrue(RULES_TEXT.startswith("このリポジトリでは、利用者が管理者相当。"

@@ -56,14 +56,15 @@ Claude Code(Anthropic の、コードを書く AI エージェント)の設定�
 | 機能 | ファイル |
 |---|---|
 | 役割の分担と、役割の間の連絡の決まり | [task-team](claude/skills/task-team/SKILL.md) |
-| PL: 話をタスクにしてチームを作り、終わったチームを閉じる。チケットと git には触らない | [task-team-lead](claude/skills/task-team-lead/SKILL.md) |
+| PL: 話をタスクにしてチームを作り、終わったチームを閉じる。チケットは状況を読むだけで、git には触らない | [task-team-lead](claude/skills/task-team-lead/SKILL.md) |
 | SE: タスクのチケットを作って番号を振り、人に要件を聞き、設計と、決めた理由の記録(ADR)と、規則の文(AI への指示)を書く。利用者が中身を決めない小さなタスクは、1人で実装まで進める。終えたタスクを既定のブランチにマージし、マージの後の CI を確かめ、作業ブランチを消す | [task-team-se](claude/skills/task-team-se/SKILL.md)・[task_git.py](claude/skills/task-team-se/task_git.py) |
 | PG: テストを先に書いて、コードを実装する。規則の文は書かない | [task-team-pg](claude/skills/task-team-pg/SKILL.md) |
 | QA: 実装(大きな変更では設計も)を、書いた本人とは別のセッションでレビューする。規則の文は、編集者として、要件との食い違いと伝わりにくい所を指摘する | [task-team-qa](claude/skills/task-team-qa/SKILL.md) |
 | VS Code の左に、デスクトップアプリの一覧と同じ並びと点のチームの一覧を出し、前に出ている会話のセッションの書き換えを、会話の右のエディタに出す | [vscode-team-list](claude/vscode-team-list/) |
 | チケットを、作業するリポジトリの書き方に合わせる | [repo-ticket-format.md](claude/skills/task-team/repo-ticket-format.md) |
 | チケットをコミットしたら、自動で push する | [push_after_ticket_commit.py](claude/hooks/push_after_ticket_commit.py) |
-| 役割の手順を読んだときと、役割の会話が長くなって要約に置き換わったときと、自分の会話を消した役割のセッションに話しかけたときに、要る手順を読ませる | [add_team_skill_to_team_roles.py](claude/hooks/add_team_skill_to_team_roles.py)・[reinject_team_skills_after_compact.py](claude/hooks/reinject_team_skills_after_compact.py)・[reread_team_skill_after_clear.py](claude/hooks/reread_team_skill_after_clear.py) |
+| 役割の手順を読んだときと、役割の会話が長くなって要約に置き換わったときに、要る手順を読ませる。PL の会話が要約に置き換わった直後には、今あるチームを一覧とチケットから確かめ直させる | [add_team_skill_to_team_roles.py](claude/hooks/add_team_skill_to_team_roles.py)・[reinject_team_skills_after_compact.py](claude/hooks/reinject_team_skills_after_compact.py) |
+| PL の会話が要約に置き換わるときに、終わったタスクの話を要約に残させない | [drop_closed_tasks_from_pl_summary.py](claude/hooks/drop_closed_tasks_from_pl_summary.py) |
 | 新しいタスクの会話を、git のコマンドで作った作業フォルダ(git worktree)で開こうとしたら止めて、アプリに作らせる(フォルダを信頼するかを、利用者が聞かれないようにする) | [block_session_in_git_worktree.py](claude/hooks/block_session_in_git_worktree.py) |
 | 利用者が話しかけるたびに、会話のコンテキストの使用量を Claude に伝え、話題を分けるかを測った量で決めさせる | [show_context_usage.py](claude/hooks/show_context_usage.py) |
 | SE のセッションのピン留めと、終わったセッションの後片付けを、忘れないよう PL に知らせる | [remind_pin_after_starting_se.py](claude/hooks/remind_pin_after_starting_se.py)・[remind_stop_tasks_after_archive_refused.py](claude/hooks/remind_stop_tasks_after_archive_refused.py) |

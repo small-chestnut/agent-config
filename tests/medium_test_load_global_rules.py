@@ -1,10 +1,11 @@
 """claude/hooks/load_global_rules.py が、セッションの始めに全体の CLAUDE.md を渡すテスト。
 
-仕様は docs/specs/load_global_rules.py.md。(ADR 0190-2)
+仕様は docs/specs/load_global_rules.py.md。(ADR 0190-2・0216-3)
 一時フォルダの rules/ を読むので medium。字数の上限は medium_test_global_claude_md_length が確かめる。
 実行(この階層で): python -m unittest tests/medium_test_load_global_rules.py
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -62,6 +63,25 @@ class 全体のCLAUDE_mdを渡す(unittest.TestCase):
         output = json.loads(result.stdout.decode("utf-8"))["hookSpecificOutput"]
         self.assertEqual(output["hookEventName"], "SessionStart")
         self.assertTrue(output["additionalContext"].startswith("# 全体の規約"))
+
+    def test_圧縮の後だけ_新しい版のCLAUDE_mdを渡し_起動では動いている版を渡す(self):
+        self.put_claude_md()
+        root = self.rules.parent
+        running, new = root / "versions" / "running", root / "versions" / "new"
+        shutil.copytree(helpers.HOOKS, running / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(self.rules, running / "rules")
+        (new / "rules").mkdir(parents=True)
+        (new / "rules" / "CLAUDE.md").write_text("# 新しい規約\n", encoding="utf-8")
+        (root / "plugins").mkdir()
+        (root / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"agent-config@agent-config": [
+            {"installPath": str(running), "lastUpdated": "2026-12-31T00:00:00.000Z"},
+            {"installPath": str(new), "lastUpdated": "2027-01-01T00:00:00.000Z"}]}}), encoding="utf-8")
+        for source, start in (("compact", "# 新しい規約"), ("startup", "# 全体の規約"), ("clear", "# 全体の規約")):
+            with self.subTest(source=source):
+                result = helpers.run_script(running / "hooks" / "load_global_rules.py", event={"source": source},
+                                            env=dict(os.environ, CLAUDE_CONFIG_DIR=str(root)))
+                context = json.loads(result.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
+                self.assertTrue(context.startswith(start), context)
 
     def test_標準入力が読めなくても何も出さずに終了コード0(self):
         code, out, _ = helpers.run_main(hook.main, b"not json")

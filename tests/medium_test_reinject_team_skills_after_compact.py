@@ -1,10 +1,11 @@
 """claude/hooks/reinject_team_skills_after_compact.py が、圧縮の直後に今の役割の skill と task-team の本文を渡すテスト。
 
-仕様は docs/specs/reinject_team_skills_after_compact.py.md。(ADR 0129-1・0154-5・0190-1)
+仕様は docs/specs/reinject_team_skills_after_compact.py.md。(ADR 0129-1・0154-5・0190-1・0216-2・0216-3)
 一時フォルダに、プラグインの形(hooks/ と skills/)と記録を置き、そのフックを別のプロセスで走らせるので、medium。
 実行(この階層で): python -m unittest tests/medium_test_reinject_team_skills_after_compact.py
 """
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -45,6 +46,7 @@ class 圧縮の後に役割のskillを渡す(unittest.TestCase):
         self.plugin = self.root / "plugin"
         shutil.copytree(helpers.HOOKS, self.plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         self.record = self.root / "record.jsonl"
+        self.env = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.root / "config"))
 
     def put_skill(self, name, text):
         folder = self.plugin / "skills" / name
@@ -62,7 +64,7 @@ class 圧縮の後に役割のskillを渡す(unittest.TestCase):
     def run_hook(self, source="compact", script=None, record=None):
         event = {"hook_event_name": "SessionStart", "source": source,
                  "transcript_path": str(record or self.record)}
-        result = helpers.run_script(script or self.plugin / "hooks" / SCRIPT.name, event=event, timeout=30)
+        result = helpers.run_script(script or self.plugin / "hooks" / SCRIPT.name, event=event, timeout=30, env=self.env)
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
         return result.stdout.decode("utf-8")
 
@@ -70,9 +72,33 @@ class 圧縮の後に役割のskillを渡す(unittest.TestCase):
         self.put_skills()
         self.put_record([text_line("始め"), skill_call("task-team-lead")])
         out = self.run_hook()
+        recheck, _, rest = out.strip().partition("\n\n")
+        self.assertTrue(recheck.startswith("圧縮の要約は、今あるチームを全部正しく書いているとは限らない。"), out)
+        self.assertIn("1. `list_sessions` を、`linked` を true、`limit` を 200 にして呼ぶ。", recheck)
+        self.assertIn(f"`{self.plugin.resolve().as_posix()}/skills/task-team-lead/vscode.md`", recheck)
         expected = (f"{header('task-team-lead')}\n\nskill `task-team-lead` の本文:\n# PL の原則\n\n- PL の行\n\n"
                     "skill `task-team` の本文:\n# チームの原則\n\n- チームの行")
-        self.assertEqual(out.strip(), expected)
+        self.assertEqual(rest, expected)
+
+    def test_新しい版がインストールされていれば_その版の本文を渡す(self):
+        self.put_skills()
+        self.put_record([skill_call("task-team-lead")])
+        new = self.root / "new"
+        for name in ("task-team-lead", "task-team"):
+            (new / "skills" / name).mkdir(parents=True)
+            (new / "skills" / name / "SKILL.md").write_text(
+                f"- 新しい {name} ${{CLAUDE_PLUGIN_ROOT}}/x\n", encoding="utf-8")
+        installed = self.root / "config" / "plugins" / "installed_plugins.json"
+        installed.parent.mkdir(parents=True)
+        installed.write_text(json.dumps({"plugins": {"agent-config@agent-config": [
+            {"installPath": str(self.plugin), "lastUpdated": "2026-12-31T00:00:00.000Z"},
+            {"installPath": str(new), "lastUpdated": "2027-01-01T00:00:00.000Z"}]}}), encoding="utf-8")
+        out = self.run_hook()
+        root = new.resolve().as_posix()
+        self.assertIn(f"`{root}/skills/task-team-lead/vscode.md`", out)
+        self.assertIn(f"- 新しい task-team-lead {root}/x", out)
+        self.assertIn(f"- 新しい task-team {root}/x", out)
+        self.assertNotIn("PL の行", out)
 
     def test_SE_PG_QAのskillを呼んだ会話が圧縮されたら_その役割のskillとtask_teamの本文を入れる(self):
         self.put_skill("task-team", TEAM)
@@ -88,7 +114,7 @@ class 圧縮の後に役割のskillを渡す(unittest.TestCase):
         self.put_skills()
         self.put_record([skill_call("agent-config:task-team-lead")])
         out = self.run_hook()
-        self.assertTrue(out.startswith(header("task-team-lead")), out)
+        self.assertIn("\n\n" + header("task-team-lead"), out)
         self.assertIn("skill `task-team-lead` の本文:\n# PL の原則", out)
 
     def test_渡す本文の_CLAUDE_PLUGIN_ROOT_はプラグインの根のパスに置き換える(self):
@@ -96,7 +122,7 @@ class 圧縮の後に役割のskillを渡す(unittest.TestCase):
         self.put_skill("task-team", TEAM)
         self.put_record([skill_call("task-team-lead")])
         out = self.run_hook()
-        self.assertIn(f"python {self.plugin.as_posix()}/skills/x/y.py", out)
+        self.assertIn(f"python {self.plugin.resolve().as_posix()}/skills/x/y.py", out)
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", out)
 
     def test_渡す本文から先頭のfrontmatterを除く(self):
