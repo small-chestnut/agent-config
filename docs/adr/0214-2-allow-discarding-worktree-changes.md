@@ -1,6 +1,6 @@
 # 0214-2 フックが止める操作を、作業用の worktree の外に及ぶものに絞る
 
-状態: 提案
+状態: 採用
 日付: 2027-01-01
 対象: block_irreversible_operations.py
 置き換える: 0190-4 の、`git restore` を聞く所と、`git reset --hard`・`git checkout --`・`git clean` を止める所

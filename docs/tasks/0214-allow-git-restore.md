@@ -1,6 +1,6 @@
 # 0214-allow-git-restore git restore を、利用者に確かめずに通す
 
-ステータス: 設計レビュー中
+ステータス: 設計レビュー済み
 PC: Reo-Desktop
 
 ## 進捗
@@ -125,3 +125,6 @@ reo-config にはテストを足さない。7行を消すだけで、後の変�
   - フォルダを移るコマンドが、区切った1つの先頭に無い書き方: `(cd <元> && git clean -fd)`・`{ cd <元> && git clean -fd; }`・`if …; then cd <元>; git clean -fd; fi`・`& { Set-Location <元>; git clean -fd }`。`trail_of` は `cd` に気づかない。
   - 上の2つの書き方は、どれも今のフックが止めている。`git -C "$MAIN" clean -fd` と `git -C ~/… clean -fd` は今も通るが、`-C` をたどると書いた仕様に反して、通ったままになる。
   - テスト一覧の「worktree の外の git clean は止め」の例には、どちらの書き方も無い。
+- [ ] Nit: 設計が使うと書く `split_commands` は、`&` で区切らない。区切った数だけで「1つだけ」を見ると、カレントフォルダが worktree のとき、`git clean -n & git -C <元> clean -fd` が通り、仕様の「走らせるコマンドが `git clean` 1つだけ」に反する(判定を試作して確かめた。今のフックは止めている)。
+
+再レビュー: 直っている。新しい判定を試作し、指摘の書き方が Bash と PowerShell の両方で全部止まり、worktree の中で単独で走らせる `git clean` が通ることを確かめた。設計を承認する。
