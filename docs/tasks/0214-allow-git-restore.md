@@ -112,3 +112,13 @@ PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/de
 - [x] 仕様と ADR 0214-2 が、今の判定と食い違う。仕様(agent-config の `docs/specs/block_irreversible_operations.py.md` の8行目と、reo-config の `docs/specs/user-settings.json.md` の12行目)は、シェルを限らずに `git stash drop`・`git stash clear` を止めると書き、ADR 0214-2 の「決めたこと」は「今のまま止める」と書く。止める規則があるのは Bash だけで、フックに PowerShell の `git stash drop`・`git stash clear` を渡すと何も出さない(ADR 0146-1 の前提3にも同じ事実がある)。R2-2 は判定を今と同じにする要件なので、合わせるのは文書の方。
 - [x] 受け入れ条件 R1-1 を確かめる行が、設計に無い。手順にもテスト一覧にも、目的の文だけを新しい3つのセッションに読ませて答えを見る所が無く、手順5は R2・R3 しか確かめない。
 - [x] (安全の原則に関わるので、修正は頼まず SE に通知)目的の文の後半「一時的な変更は、利用者に確かめずに捨てられる」が、リポジトリの CLAUDE.md の「全体の CLAUDE.md の安全の原則には、deny とフックに届く前に安全な行動を選ばせる文だけを置く」とぶつかる。この後半は、安全な行動を選ばせる文でなく、確かめずにしてよいことを言う文。設計と ADR 0214-1 は、この規則に触れていない。
+
+再レビュー: 上の3件は、どれも直っている。
+
+1回目の後に変わった範囲(worktree の中の `git clean` を通す判定)のレビュー
+
+- [ ] (安全の原則に関わるので、修正は頼まず SE に通知)設計のとおりに `trail_of` を振る舞いを変えずに使うと、カレントフォルダが worktree のとき、元のフォルダを消す `git clean` が通り、R2-2 と、仕様の「行き先の読めないフォルダを移るコマンドがあるときは止める」に反する。設計のとおりの判定を試作して、Bash と PowerShell の両方で確かめた。`<元>` は元のフォルダ。
+  - 行き先をシェルが展開する書き方: `cd "$MAIN" && git clean -fd`・`cd ~/dev/projects/agent-config && git clean -fd`・`cd "$(git rev-parse --git-common-dir)/.." && git clean -fd`。`$MAIN` や `~` を文字のまま worktree の下のフォルダと読み、上にたどって worktree の `.git` を見つける。`trail_of` が None を返すのは、行き先が無いときだけ。
+  - フォルダを移るコマンドが、区切った1つの先頭に無い書き方: `(cd <元> && git clean -fd)`・`{ cd <元> && git clean -fd; }`・`if …; then cd <元>; git clean -fd; fi`・`& { Set-Location <元>; git clean -fd }`。`trail_of` は `cd` に気づかない。
+  - 上の2つの書き方は、どれも今のフックが止めている。`git -C "$MAIN" clean -fd` と `git -C ~/… clean -fd` は今も通るが、`-C` をたどると書いた仕様に反して、通ったままになる。
+  - テスト一覧の「worktree の外の git clean は止め」の例には、どちらの書き方も無い。
