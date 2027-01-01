@@ -357,7 +357,7 @@ COMMANDS = {
 
 def usage():
     lines = [f"  python task_git.py {name} {params}" for name, (_, _, params) in COMMANDS.items()]
-    return "\n".join(["使い方:", *lines])
+    return "\n".join(["使い方:", *lines, "--dir のほかの「-」で始まる引数と、番号の無いタスク名は、受け取らない。"])
 
 
 def parse(argv, root):
@@ -371,7 +371,13 @@ def parse(argv, root):
         if len(params) == count + 2 and params[count] == "--dir":
             options["folder"] = params.pop()
             params.pop()
-    return (command, params, options) if len(params) == count else None
+    values = [*params, options.get("folder", "")]
+    if len(params) != count or any(value.startswith("-") for value in values):
+        return None
+    # タスク名の形はリポジトリごとに違うので、どの形にもあるタスクの番号だけを確かめる
+    if command in (start_task, merge_task) and not re.search(r"\d", params[0]):
+        return None
+    return command, params, options
 
 
 def main(argv, git=run_git, root=Path()):
