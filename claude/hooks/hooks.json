@@ -29,13 +29,19 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
+    "PreCompact": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "P=python3; python3 -c '' 2>/dev/null || P=python; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/hooks/reread_team_skill_after_clear.py\""
-          },
+            "command": "P=python3; python3 -c '' 2>/dev/null || P=python; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/hooks/drop_closed_tasks_from_pl_summary.py\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
           {
             "type": "command",
             "command": "P=python3; python3 -c '' 2>/dev/null || P=python; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/hooks/show_context_usage.py\""
@@ -97,15 +103,6 @@
           {
             "type": "command",
             "command": "P=python3; python3 -c '' 2>/dev/null || P=python; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/hooks/remind_pin_after_starting_se.py\""
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__ccd_session_mgmt__clear_session",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "P=python3; python3 -c '' 2>/dev/null || P=python; \"$P\" \"${CLAUDE_PLUGIN_ROOT}/hooks/reread_team_skill_after_clear.py\""
           }
         ]
       }

@@ -6,7 +6,6 @@ tool_name が Skill で、tool_input.skill が task-team-lead・task-team-se・t
 プラグインの名前を付けた skill の名前(agent-config:task-team-se)も同じに扱う。
 そのファイルが無ければ何もしない。(ADR 0190-1)
 """
-import os
 import sys
 from pathlib import Path
 
@@ -16,10 +15,6 @@ ROLE_SKILLS = ("task-team-lead", "task-team-se", "task-team-pg", "task-team-qa")
 TEAM = "task-team"
 PLUGIN_NAME = "agent-config"
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-
-
-def config_dir() -> Path:
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
 
 def role_name(skill) -> str | None:

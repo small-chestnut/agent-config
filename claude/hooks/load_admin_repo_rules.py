@@ -2,6 +2,7 @@
 
 SessionStart で、リポジトリの全部のリモートで利用者が GitHub の管理者なら(リモートが無いリポジトリも)、
 admin_repo_rules.md の中身の ${CLAUDE_PLUGIN_ROOT} をプラグインの根のパスに置き換えた文を、追加の文脈で渡す。
+圧縮の後は、インストールされている最新の版から読む。(ADR 0216-3)
 判定できなければ何も渡さない。
 仕様は docs/specs/load_admin_repo_rules.py.md。(ADR 0189-2)
 """
@@ -14,9 +15,9 @@ import time
 from pathlib import Path
 
 from hook_event import read_event, write_additional_context
+from latest_plugin import latest_plugin_root
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-RULES_FILE = Path(__file__).with_name("admin_repo_rules.md")
 TIMEOUT_SECONDS = 10
 
 # https・ssh・scp 形式の GitHub の URL から、持ち主と名前を取る
@@ -85,11 +86,12 @@ def main() -> int:
     if not isinstance(cwd, str) or not cwd:
         cwd = os.getcwd()
     if is_admin_repo(cwd):
+        plugin_root = latest_plugin_root(PLUGIN_ROOT) if event.get("source") == "compact" else PLUGIN_ROOT
         try:
-            rules = RULES_FILE.read_text(encoding="utf-8").strip()
+            rules = (plugin_root / "hooks" / "admin_repo_rules.md").read_text(encoding="utf-8").strip()
         except (OSError, ValueError):
             return 0
-        write_additional_context("SessionStart", rules.replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_ROOT.as_posix()))
+        write_additional_context("SessionStart", rules.replace("${CLAUDE_PLUGIN_ROOT}", plugin_root.as_posix()))
     return 0
 
 

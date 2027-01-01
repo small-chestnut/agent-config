@@ -1,6 +1,6 @@
 # 0216-pl-keeps-running PL の会話を消さずに使い続けられるようにする
 
-ステータス: 実装中
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -170,6 +170,13 @@ PG が読むもの: 上の仕様4つ(`plugin.md` は「最新の版」の行だ�
 - 全部の会話を20万トークンで圧縮する案は、ADR 0154-2 で一度決めて、費用が上がるので廃止した。
 
 ## 実装
+
+- テスト: `python -m unittest discover -s tests -p "*test_*.py"`(small と medium の全部)は320件とも成功。
+- lint: `python scripts/lint.py` は指摘なし、重複したコードも0件。
+- 手順4: 一時フォルダに古い版と新しい版を置き、古い版の3つのフックを動かした。`source` が `compact` では3つとも新しい版の文を出し、古い版のパスは1つも出なかった。`startup` では、`load_global_rules.py` と `load_admin_repo_rules.py` が古い版の文を出し、`reinject_team_skills_after_compact.py` は何も出さなかった。圧縮の直後に PL に渡す文は7,310字(上限は10,000字)。
+- 手順5: 残る `clear_session` は、`continue-team.md` の、PL が SE の会話を消す所と、`vscode.md` の、VS Code には無い道具の説明だけ。ほかは、チームの一覧がアプリの保存ファイルを読む所の説明。PL が自分の会話を消す所は無い。(R1-1)
+- 手順6: 変更に、自動の圧縮が始まる条件の設定を書く所は無い(名前が出るのは、このチケットの手順6だけ)。(R5-1)
+- 手順7〜10 は SE の受け持ちで、まだしていない。
 
 ## レビュー
 
