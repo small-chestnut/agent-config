@@ -27,11 +27,11 @@ PC: Reo-Desktop
 
 ### R2 作業用の worktree の外に及ぶ操作だけを止める
 
-- 要件: `git restore`・`git reset --hard`・`git checkout -- <パス>` と、作業用の worktree の中の `git clean` を、フックが聞かず、止めない。worktree の外の `git clean` と、ほかの止める操作は、今のまま止める。
+- 要件: `git restore`・`git reset --hard`・`git checkout -- <パス>` と、作業用の worktree の中で単独で走らせる `git clean` を、フックが聞かず、止めない。ほかの `git clean` と、ほかの止める操作は、今のまま止める。
 - 決定者: 利用者
 - なぜ: ふだんの作業は worktree の作業ブランチでするので、その中は、最悪、壊れてもよい。過剰に止められると、夜の間に作業を任せられない。
 - 受け入れ条件 R2-1: `git restore`・`git reset --hard`・`git checkout -- <パス>` をフックに渡すと、Bash でも PowerShell でも、何も出さずに終わる。
-- 受け入れ条件 R2-2: `git clean` は、worktree の中なら何も出さず、元のフォルダなら止まり、理由に代わりの手が出る。
+- 受け入れ条件 R2-2: `git clean` は、worktree をカレントフォルダにして単独で走らせれば何も出さず、元のフォルダで走るか、走るフォルダが確かでない書き方なら止まり、理由に代わりの手が出る。
 - 受け入れ条件 R2-3: ほかの止める操作・設定ファイルの書き換え・force push・`--force-with-lease` の判定は、今と同じ。
 
 ### R3 この PC の設定でも止まらない
@@ -59,13 +59,16 @@ SE が書く規則の文(R1)
 
 PG が直すもの(R2)
 
-- `claude/hooks/git_command_args.py`: `claude/hooks/push_after_ticket_commit.py` の `NO_DESTINATION`・`destination`・`trail_of`(28・42〜58 行)をここへ移し、`push_after_ticket_commit.py` は import して使う。振る舞いは変えない。
 - `claude/hooks/block_irreversible_operations.py`(仕様は `docs/specs/block_irreversible_operations.py.md`。直し済み)
   - `DENY`(22〜47 行): `git reset --hard`・`git checkout --`・`git clean` の5行を消す。上のコメントに「作業用の worktree の外に及ぶ操作だけを止める。(ADR 0214-2)」を足す。
   - `ASK`(49〜53 行)・`ASK_REASON` と、`judge` の `ASK` を見る3行を消す。
-  - `git clean` を、型でなく `git_args`・`trail_of`・`git_folder` で読んで判定する関数を足し、`judge` で `DENY` の次に見る。`judge` に、イベントの `cwd` を渡す。
+  - `git clean` を止めるかを、`git_command_args.py` の `split_commands`・`git_args`・`tokens_of` と、イベントの `cwd` から判定する関数を足し、`judge` で `DENY` の次に見る。通す条件は仕様のとおり。`cd` や `-C` の行き先はたどらない。
   - 止める理由の文字列(AI が読む文。一字一句このまま)
-    `作業用の worktree の外で走る `git clean` は、利用者のファイルを消しうるので止めた。worktree の中を掃除するなら、その worktree をカレントフォルダにして、`git clean` だけを走らせる。ほかの所で消すなら `trash` を使う。`
+
+    ```text
+    `git clean` を通すのは、作業用の worktree をカレントフォルダにして、`git clean` 1つだけを走らせるとき。ほかは、元のフォルダの利用者のファイルを消しうるので止めた。worktree の中を掃除するなら、そこへ移ってから、`-C` もほかのコマンドも付けずに走らせ直す。ほかの所で消すなら `trash` を使う。
+    ```
+
 - `README.md` の 25 行目: 「フォルダごとの削除や `git reset --hard` などを止める」を「フォルダごとの削除や、作業用の worktree の外の `git clean` などを止める」に替える。
 
 PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/dev/projects/reo-config/.claude/worktrees/0214-allow-git-restore`(ブランチ `claude/0214-allow-git-restore`。仕様 `docs/specs/user-settings.json.md` は直し済み)
@@ -96,10 +99,10 @@ PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/de
 
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
-| worktree の中の git clean は通す(ADR 0214-2)。cwd が worktree・その下のフォルダ・元のフォルダから `cd <worktree>` した後・`git -C <worktree> clean` | medium | R2-2 |
-| worktree の外の git clean は止め、理由に代わりの手を書く。cwd が元のフォルダ・worktree から `cd <元のフォルダ>` した後・`git -C <元のフォルダ> clean`・`--work-tree=<元のフォルダ>`・行き先の無い `popd` の後・`.git` の無いフォルダ | medium | R2-2 |
+| worktree の中で単独で走らせる git clean は通す(ADR 0214-2)。cwd が worktree の `git clean -fd`・リダイレクト付き・cwd が worktree の下のフォルダ | medium | R2-2 |
+| ほかの git clean は止め、理由に代わりの手を書く。cwd が元のフォルダ・`.git` の無いフォルダ。cwd が worktree で、`cd "$MAIN" && git clean -fd`・`(cd <元> && git clean -fd)`・`git -C <元> clean -fd`・`git --work-tree=<元> clean -fd`・`git clean -fd $(git -C <元> clean -fd)` | medium | R2-2 |
 
-`trail_of` を移すことは、今ある `tests/medium_test_push_after_ticket_commit.py` で確かめる。reo-config にはテストを足さない。7行を消すだけで、後の変更で戻るおそれが小さく、R3-1 は手順5で確かめる。
+reo-config にはテストを足さない。7行を消すだけで、後の変更で戻るおそれが小さく、R3-1 は手順5で確かめる。
 
 ### サブタスクの前提
 
@@ -117,7 +120,7 @@ PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/de
 
 1回目の後に変わった範囲(worktree の中の `git clean` を通す判定)のレビュー
 
-- [ ] (安全の原則に関わるので、修正は頼まず SE に通知)設計のとおりに `trail_of` を振る舞いを変えずに使うと、カレントフォルダが worktree のとき、元のフォルダを消す `git clean` が通り、R2-2 と、仕様の「行き先の読めないフォルダを移るコマンドがあるときは止める」に反する。設計のとおりの判定を試作して、Bash と PowerShell の両方で確かめた。`<元>` は元のフォルダ。
+- [x] (安全の原則に関わるので、修正は頼まず SE に通知)設計のとおりに `trail_of` を振る舞いを変えずに使うと、カレントフォルダが worktree のとき、元のフォルダを消す `git clean` が通り、R2-2 と、仕様の「行き先の読めないフォルダを移るコマンドがあるときは止める」に反する。設計のとおりの判定を試作して、Bash と PowerShell の両方で確かめた。`<元>` は元のフォルダ。
   - 行き先をシェルが展開する書き方: `cd "$MAIN" && git clean -fd`・`cd ~/dev/projects/agent-config && git clean -fd`・`cd "$(git rev-parse --git-common-dir)/.." && git clean -fd`。`$MAIN` や `~` を文字のまま worktree の下のフォルダと読み、上にたどって worktree の `.git` を見つける。`trail_of` が None を返すのは、行き先が無いときだけ。
   - フォルダを移るコマンドが、区切った1つの先頭に無い書き方: `(cd <元> && git clean -fd)`・`{ cd <元> && git clean -fd; }`・`if …; then cd <元>; git clean -fd; fi`・`& { Set-Location <元>; git clean -fd }`。`trail_of` は `cd` に気づかない。
   - 上の2つの書き方は、どれも今のフックが止めている。`git -C "$MAIN" clean -fd` と `git -C ~/… clean -fd` は今も通るが、`-C` をたどると書いた仕様に反して、通ったままになる。

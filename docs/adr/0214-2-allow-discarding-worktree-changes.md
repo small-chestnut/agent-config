@@ -16,7 +16,7 @@
 
 ## 決めたこと
 
-フックと利用者の PC の `settings.json` は、作業用の worktree の外に及ぶ操作だけを止め、中で済む `git restore`・`git reset --hard`・`git checkout -- <パス>` と、worktree の中の `git clean` を通す(詳しい文は仕様 `docs/specs/block_irreversible_operations.py.md`)。
+フックと利用者の PC の `settings.json` は、作業用の worktree の外に及ぶ操作だけを止め、中で済む `git restore`・`git reset --hard`・`git checkout -- <パス>` と、worktree の中で単独で走らせる `git clean` を通す(詳しい文は仕様 `docs/specs/block_irreversible_operations.py.md`)。
 
 ## 捨てた案
 
@@ -25,6 +25,7 @@
 3. `git clean` を、どこでも通す: 元のフォルダの、利用者のファイルを消しうる(前提4)。
 4. `git restore`・`git reset --hard`・`git checkout -- <パス>` も、元のフォルダでは止める: 利用者の依頼は `git restore` を通すことで、この3つは、git に入れていないファイルを消さない。
 5. `rm -r` も、worktree の中なら通す: 消す先が中か外かを、コマンドの文字から確かに見分けられない。`trash` で代われるので、止めても作業は止まらない。
+6. `git clean` の前の `cd` や `-C` の行き先をたどり、走るフォルダが worktree の中なら通す: `cd "$MAIN"`・`cd ~/…`・`(cd … && git clean)` のように、コマンドの文字から行き先を読めない書き方があり、元のフォルダの `git clean` が通る(2027-01-01 の設計レビューで、試作して確かめた)。
 
 ## 理由
 
