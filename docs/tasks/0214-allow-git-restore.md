@@ -1,13 +1,13 @@
 # 0214-allow-git-restore git restore を、利用者に確かめずに通す
 
-ステータス: 設計レビュー済み
+ステータス: 実装中
 PC: Reo-Desktop
 
 ## 進捗
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 通す範囲と「なぜ」を利用者が決める)
-- [ ] 2. Claude が途中の変更を捨てても、フックで止まらない(依存: 1)(完了条件: R1-1・R2-1・R2-2・R2-3 に合う)
+- [/] 2. Claude が途中の変更を捨てても、フックで止まらない(依存: 1)(完了条件: R1-1・R2-1・R2-2・R2-3 に合う)
 - [ ] 3. この PC の設定でも止まらない(依存: 2)(完了条件: R3-1 に合う)
 
 ## ゴール
@@ -62,7 +62,7 @@ PG が直すもの(R2)
 - `claude/hooks/block_irreversible_operations.py`(仕様は `docs/specs/block_irreversible_operations.py.md`。直し済み)
   - `DENY`(22〜47 行): `git reset --hard`・`git checkout --`・`git clean` の5行を消す。上のコメントに「作業用の worktree の外に及ぶ操作だけを止める。(ADR 0214-2)」を足す。
   - `ASK`(49〜53 行)・`ASK_REASON` と、`judge` の `ASK` を見る3行を消す。
-  - `git clean` を止めるかを、`git_command_args.py` の `split_commands`・`git_args`・`tokens_of` と、イベントの `cwd` から判定する関数を足し、`judge` で `DENY` の次に見る。通す条件は仕様のとおり。`cd` や `-C` の行き先はたどらない。
+  - `git clean` を止めるかを、`git_command_args.py` の `split_commands`・`git_args`・`tokens_of` と、イベントの `cwd` から判定する関数を足し、`judge` で `DENY` の次に見る。通す条件は仕様のとおり。`cd` や `-C` の行き先はたどらない。`split_commands` は `&` で区切らないので、`tokens_of` でリダイレクトを除いた後のトークンに `&` が残っていれば止める。
   - 止める理由の文字列(AI が読む文。一字一句このまま)
 
     ```text
@@ -100,7 +100,7 @@ PG が直すもの(R3)。reo-config の作業用のフォルダ `C:/Users/Reo/de
 | テスト名 | テストサイズ | 受け入れ条件 |
 |---|---|---|
 | worktree の中で単独で走らせる git clean は通す(ADR 0214-2)。cwd が worktree の `git clean -fd`・リダイレクト付き・cwd が worktree の下のフォルダ | medium | R2-2 |
-| ほかの git clean は止め、理由に代わりの手を書く。cwd が元のフォルダ・`.git` の無いフォルダ。cwd が worktree で、`cd "$MAIN" && git clean -fd`・`(cd <元> && git clean -fd)`・`git -C <元> clean -fd`・`git --work-tree=<元> clean -fd`・`git clean -fd $(git -C <元> clean -fd)` | medium | R2-2 |
+| ほかの git clean は止め、理由に代わりの手を書く。cwd が元のフォルダ・`.git` の無いフォルダ。cwd が worktree で、`cd "$MAIN" && git clean -fd`・`(cd <元> && git clean -fd)`・`git -C <元> clean -fd`・`git --work-tree=<元> clean -fd`・`git clean -fd $(git -C <元> clean -fd)`・`git clean -n & git -C <元> clean -fd` | medium | R2-2 |
 
 reo-config にはテストを足さない。7行を消すだけで、後の変更で戻るおそれが小さく、R3-1 は手順5で確かめる。
 
@@ -125,6 +125,6 @@ reo-config にはテストを足さない。7行を消すだけで、後の変�
   - フォルダを移るコマンドが、区切った1つの先頭に無い書き方: `(cd <元> && git clean -fd)`・`{ cd <元> && git clean -fd; }`・`if …; then cd <元>; git clean -fd; fi`・`& { Set-Location <元>; git clean -fd }`。`trail_of` は `cd` に気づかない。
   - 上の2つの書き方は、どれも今のフックが止めている。`git -C "$MAIN" clean -fd` と `git -C ~/… clean -fd` は今も通るが、`-C` をたどると書いた仕様に反して、通ったままになる。
   - テスト一覧の「worktree の外の git clean は止め」の例には、どちらの書き方も無い。
-- [ ] Nit: 設計が使うと書く `split_commands` は、`&` で区切らない。区切った数だけで「1つだけ」を見ると、カレントフォルダが worktree のとき、`git clean -n & git -C <元> clean -fd` が通り、仕様の「走らせるコマンドが `git clean` 1つだけ」に反する(判定を試作して確かめた。今のフックは止めている)。
+- [x] Nit: 設計が使うと書く `split_commands` は、`&` で区切らない。区切った数だけで「1つだけ」を見ると、カレントフォルダが worktree のとき、`git clean -n & git -C <元> clean -fd` が通り、仕様の「走らせるコマンドが `git clean` 1つだけ」に反する(判定を試作して確かめた。今のフックは止めている)。
 
 再レビュー: 直っている。新しい判定を試作し、指摘の書き方が Bash と PowerShell の両方で全部止まり、worktree の中で単独で走らせる `git clean` が通ることを確かめた。設計を承認する。
