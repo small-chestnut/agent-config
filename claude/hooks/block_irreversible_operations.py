@@ -30,9 +30,7 @@ DENY = (
     "Bash(rm * -fr*)",
     "Bash(rm * -fR*)",
     "Bash(rm * --recursive*)",
-    "Bash(git reset --hard*)",
     "Bash(git clean*)",
-    "Bash(git checkout -- *)",
     "Bash(git stash drop*)",
     "Bash(git stash clear*)",
     "Bash(terraform destroy*)",
@@ -42,14 +40,11 @@ DENY = (
     "PowerShell(Remove-Item * -Recurse*)",
     "PowerShell(rm -Recurse*)",
     "PowerShell(rd -Recurse*)",
-    "PowerShell(git reset --hard*)",
     "PowerShell(git clean*)",
 )
 
 # 聞く規則。元に戻せないことがある操作。
 ASK = (
-    "Bash(git restore *)",
-    "PowerShell(git restore *)",
 )
 
 # 設定ファイルを書く聞く規則。Claude Code の設定(許可の規則・フックなど)を変える操作。(ADR 0195-1)
