@@ -1,4 +1,4 @@
-"""claude/hooks/block_irreversible_operations.py が、取り返しのつかない操作を止め、元に戻せないことがある操作を聞くテスト。
+"""claude/hooks/block_irreversible_operations.py が、取り返しのつかない操作を止め、設定ファイルの書き換えとリモートの履歴を書き換える push を聞くテスト。
 
 仕様は docs/specs/block_irreversible_operations.py.md。(ADR 0190-4)
 フックの main() を同じプロセスの中で呼び(標準入出力を差し替える)、ファイルにも git にも触らないので、small。
