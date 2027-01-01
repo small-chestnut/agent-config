@@ -1,9 +1,9 @@
-# 0214-2 フックが止める操作を、作業用の worktree の外に及ぶものに絞る
+# 0214-2 作業ツリーの変更を捨てる git の操作は、フックで聞かず、止めない
 
 状態: 採用
 日付: 2027-01-01
 対象: block_irreversible_operations.py
-置き換える: 0190-4 の、`git restore` を聞く所と、`git reset --hard`・`git checkout --`・`git clean` を止める所
+置き換える: 0190-4 の、`git restore` を聞く所と、`git reset --hard`・`git checkout --` を止める所
 決定者: 利用者
 
 ## 前提
@@ -16,16 +16,16 @@
 
 ## 決めたこと
 
-フックと利用者の PC の `settings.json` は、作業用の worktree の外に及ぶ操作だけを止め、中で済む `git restore`・`git reset --hard`・`git checkout -- <パス>` と、worktree の中で単独で走らせる `git clean` を通す(詳しい文は仕様 `docs/specs/block_irreversible_operations.py.md`)。
+`git restore`・`git reset --hard`・`git checkout -- <パス>` を、フックと利用者の PC の `settings.json` の規則から外し、`git clean` と、Bash の `git stash drop`・`git stash clear` を止める今の規則は残す。
 
 ## 捨てた案
 
 1. `git restore` だけを通す: 同じ変更を捨てる別の書き方で、作業が止まる。
-2. `git clean` を、worktree の中でも止める: 中のものは作業の途中のもので、守る理由が無い。
+2. `git clean` を、作業用の worktree の中だけ通す: 元のフォルダで走るものと見分けるコードが要る。`trash` で代われるので、止めても作業は止まらない。
 3. `git clean` を、どこでも通す: 元のフォルダの、利用者のファイルを消しうる(前提4)。
 4. `git restore`・`git reset --hard`・`git checkout -- <パス>` も、元のフォルダでは止める: 利用者の依頼は `git restore` を通すことで、この3つは、git に入れていないファイルを消さない。
 5. `rm -r` も、worktree の中なら通す: 消す先が中か外かを、コマンドの文字から確かに見分けられない。`trash` で代われるので、止めても作業は止まらない。
-6. `git clean` の前の `cd` や `-C` の行き先をたどり、走るフォルダが worktree の中なら通す: `cd "$MAIN"`・`cd ~/…`・`(cd … && git clean)` のように、コマンドの文字から行き先を読めない書き方があり、元のフォルダの `git clean` が通る(2027-01-01 の設計レビューで、試作して確かめた)。
+6. Claude がフックと設定の規則の行を消す: Claude 自身を止める安全フックと許可の規則を緩めることは、Claude Code の組み込みの規則が、利用者に頼まれても Claude にさせない。利用者が自分で消す。
 
 ## 理由
 
