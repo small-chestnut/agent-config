@@ -7,7 +7,7 @@ PC: Reo-Desktop
 
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
-- [ ] 2. 会話を消すかを聞かれず、終わったタスクの話が残らず、圧縮の直後に今のチームと最新の手順を確かめ直す(依存: 1)(完了条件: QA が実装を承認し、手順4〜6で見た結果が「実装」の節にある)
+- [ ] 2. 会話を消すかを聞かれず、終わったタスクの話と途中の段階の通知が溜まらず、圧縮の直後に今のチームと最新の手順を確かめ直す(依存: 1)(完了条件: QA が実装を承認し、手順4〜6と8で見た結果が「実装」の節にある)
 
 ## ゴール
 
@@ -52,6 +52,14 @@ PC: Reo-Desktop
 - なぜ: プロンプトキャッシュを1時間に設定しているので、20万を超えて空いたときは圧縮され、キャッシュがある間は37万まで続けられる動きでよい。
 - 受け入れ条件 R5-1: このタスクの変更に、自動の圧縮が始まる条件を変える設定が無い。
 
+### R6 チームは、途中の段階だけの通知を PL に送らない
+
+- 要件: SE・PG・QA は、設計・レビュー・実装の進みだけを PL に通知しない。利用者待ちとその済み・タスク名・終わり・PL の手が要ることの通知は、今のまま残す。
+- 決定者: 利用者
+- なぜ: PL に要るのは、それぞれのチームがどんな状況にあるかで、チームがタスクとして今何をしているかは、そこまで重要な情報でない。
+- 受け入れ条件 R6-1: task-team の役割の手順に、設計・レビュー・実装の進みを PL に通知させる文が無く、通知しないと書いた文がある。
+- 受け入れ条件 R6-2: PL の手順に、進み具合を聞かれたときに、通知に頼らずに答える方法がある。
+
 ### 分けたタスク
 
 ### 決まっていない問い
@@ -63,6 +71,7 @@ PC: Reo-Desktop
 - `docs/adr/0216-1-pl-keeps-conversation-and-summary-drops-closed-tasks.md`
 - `docs/adr/0216-2-pl-rechecks-teams-right-after-compact.md`
 - `docs/adr/0216-3-read-latest-installed-version-after-compact.md`
+- `docs/adr/0216-4-no-progress-notices-to-pl.md`
 
 ### 置くファイルと名前・データ
 
@@ -76,12 +85,17 @@ PG が書くもの:
 - 消す `claude/hooks/reread_team_skill_after_clear.py`・`tests/medium_test_reread_team_skill_after_clear.py`(R1)
 - 直す `README.md` の「今ある機能」(R1・R2・R3): 66行目から、会話を消した役割の所とリンクを消し、「PL の会話が要約に置き換わった直後には、今あるチームを一覧とチケットから確かめ直させる」を足す。次の行に「PL の会話が要約に置き換わるときに、終わったタスクの話を要約に残させない | drop_closed_tasks_from_pl_summary.py」を足す。
 
-SE が書く規則の文(R1・R3):
+SE が書く規則の文(R1・R3・R6):
 
 - `claude/skills/task-team-lead/SKILL.md`
   - 消す行: 「タスクを終えた報告の最後に、読んだら会話を消すかを押すだけで答えられる形で聞き、…」
   - 見出し「PL の会話が消えても圧縮されても、…」を「PL の会話が圧縮されても、…」にする。
   - その下の行を「進行中のタスクと、まだ始めないタスクは、`list_sessions`(linked)の SE のタイトルで分かる。(ADR 0174-2)」にする(圧縮の直後にすることは、手順3の文が伝える)。
+  - 目的「利用者が、各タスクの状況と、自分が待たれていることを、…」の下に足す行(R6): 「利用者にタスクの進み具合を聞かれたら、そのタスクの SE の `cwd` の `docs/tasks/<タスク名>.md` の「ステータス: 」の行と「進捗」の節だけを読んで答え、そのファイルが無ければ、SE が最後に通知したかんばんのリンクを出す。(ADR 0216-4)」
+- `claude/skills/task-team/SKILL.md`(R6): フックが圧縮の直後に渡す文の上限まで、SE の分は余りが11字しか無いので、足す字数を、消す行とあわせて10字に抑える。
+  - RACI チャートの PL の列のうち、「要件定義をする」から「実装をする」までの6行の「I」を「-」にする。「話題をいくつのタスクに分けるかを決める」の行は変えない。
+  - 消す行: 「A が利用者の行では、利用者が進めるかやめるかを決めたら、R が I に通知する。」(進めると決めた通知は「利用者待ち」が済んだ通知と、やめると決めた通知は終わりの通知と重なる)
+  - その場所に足す行: 「PL には、skill か規約が通知すると書いた時だけ通知し、設計・レビュー・実装の進みは通知しない。(ADR 0216-4)」
 - `claude/skills/task-team-lead/vscode.md`: 「会話を圧縮したか消した直後は」を「会話を圧縮した直後は」にする。
 
 PG が読むもの: 上の仕様4つ(`plugin.md` は「最新の版」の行だけ)、直す3つのフックと `hooks.json` の全体、`add_team_skill_to_team_roles.py` の10〜45行目、`tests/helpers.py` の全体、直すテスト3つ(`medium_test_reinject_team_skills_after_compact.py`・`medium_test_load_global_rules.py`・`test_load_admin_repo_rules.py`)。
@@ -114,7 +128,8 @@ PG が読むもの: 上の仕様4つ(`plugin.md` は「最新の版」の行だ�
 5. `git grep -n -E "clear_session|会話を消" -- claude README.md docs/specs` の結果に、PL が自分の会話を消す所が無いことを見る。(R1)
 6. 変更に、`autoCompactWindow`・`idleCompaction`・`CLAUDE_CODE_AUTO_COMPACT_WINDOW`・`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` を書く所が無いことを見る。(R5)
 7. マージとインストールの後、SE が、消したフックが残した `~/.claude/team-roles/` を `trash` で消す。(R1)
-8. SE は、PL への終わりの通知に、デスクトップアプリの中の PL の会話では圧縮をまだ試していないことを書く。(R2・R3)
+8. `git -c core.quotepath=false grep -n "PL に" -- claude/skills/task-team claude/skills/task-team-se claude/skills/task-team-pg claude/skills/task-team-qa` の結果に、設計・レビュー・実装の進みを PL に通知させる文が無いことを見る。(R6)
+9. SE は、PL への終わりの通知に、デスクトップアプリの中の PL の会話では圧縮をまだ試していないことを書く。(R2・R3)
 
 ### テスト一覧
 
