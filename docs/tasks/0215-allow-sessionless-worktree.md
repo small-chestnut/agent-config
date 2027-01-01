@@ -1,6 +1,6 @@
 # 0215-allow-sessionless-worktree セッションを開かない作業フォルダ(worktree)を作るときは、フックで止めない
 
-ステータス: 設計レビュー済み
+ステータス: 実装レビュー中
 PC: Reo-Desktop
 
 ## 進捗
@@ -8,7 +8,7 @@ PC: Reo-Desktop
 - 利用者待ち: なし
 - [x] 1. やり方を決める(完了条件: 利用者が設計に進めると言う)
 - [x] 2. 設計を書く(完了条件: QA が設計を承認する)
-- [ ] 3. worktree を作っても止まらず、git で作った worktree でセッションを開こうとすると止まる(依存: 2)(完了条件: テスト一覧のテストと、手順4の確かめが通る)
+- [x] 3. worktree を作っても止まらず、git で作った worktree でセッションを開こうとすると止まる(依存: 2)(完了条件: テスト一覧のテストと、手順4の確かめが通る)
 - [ ] 4. 使っている Claude Code に入る(依存: 3)(完了条件: main にマージし、プラグインを更新した)
 
 ## ゴール
@@ -83,6 +83,12 @@ Claude が、セッションを開かない worktree を git で作るときは�
 ### サブタスクの前提
 
 ## 実装
+
+- テストと lint: `tests/medium_test_block_session_in_git_worktree.py` は、フックを書く前に失敗し、書いた後に通った。`medium_test_plugin_layout.py`・`medium_test_readme_feature_list.py`・`medium_test_build_plugin.py` と合わせて20件が通り、`python scripts/lint.py` も通った。small と medium の全部は、手元では実行していない(push 後の CI で実行される)。
+- 手順4の確かめ(Claude Code 2.1.354、`start_session` は代わりの MCP サーバー):
+  - R1-1: `git worktree add -b try <フォルダ>` は止まらず、worktree ができた。
+  - R2-1: その worktree を `cwd` に `use_worktree: false` で `start_session` を使うと、設計の文で止まった。
+  - R2-2: アプリが作ったこの worktree を `cwd` にすると、「開始した」と返った。
 
 ## レビュー
 

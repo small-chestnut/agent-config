@@ -64,7 +64,7 @@ Claude Code(Anthropic の、コードを書く AI エージェント)の設定�
 | チケットを、作業するリポジトリの書き方に合わせる | [repo-ticket-format.md](claude/skills/task-team/repo-ticket-format.md) |
 | チケットをコミットしたら、自動で push する | [push_after_ticket_commit.py](claude/hooks/push_after_ticket_commit.py) |
 | 役割の手順を読んだときと、役割の会話が長くなって要約に置き換わったときと、自分の会話を消した役割のセッションに話しかけたときに、要る手順を読ませる | [add_team_skill_to_team_roles.py](claude/hooks/add_team_skill_to_team_roles.py)・[reinject_team_skills_after_compact.py](claude/hooks/reinject_team_skills_after_compact.py)・[reread_team_skill_after_clear.py](claude/hooks/reread_team_skill_after_clear.py) |
-| 新しいタスクの作業フォルダ(git worktree)を、コマンドでなくアプリに作らせる | [block_new_branch_worktree.py](claude/hooks/block_new_branch_worktree.py) |
+| 新しいタスクの会話を、git のコマンドで作った作業フォルダ(git worktree)で開こうとしたら止めて、アプリに作らせる(フォルダを信頼するかを、利用者が聞かれないようにする) | [block_session_in_git_worktree.py](claude/hooks/block_session_in_git_worktree.py) |
 | 利用者が話しかけるたびに、会話のコンテキストの使用量を Claude に伝え、話題を分けるかを測った量で決めさせる | [show_context_usage.py](claude/hooks/show_context_usage.py) |
 | SE のセッションのピン留めと、終わったセッションの後片付けを、忘れないよう PL に知らせる | [remind_pin_after_starting_se.py](claude/hooks/remind_pin_after_starting_se.py)・[remind_stop_tasks_after_archive_refused.py](claude/hooks/remind_stop_tasks_after_archive_refused.py) |
 | 利用者が GitHub の管理者のリポジトリ(リモートが無いものも含む)でだけ、セッションの始めに、管理者のリポジトリでの規則を読ませる | [load_admin_repo_rules.py](claude/hooks/load_admin_repo_rules.py) |
