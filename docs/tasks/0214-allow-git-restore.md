@@ -5,7 +5,7 @@ PC: Reo-Desktop
 
 ## 進捗
 
-- 利用者待ち: 目的の文の後半が、リポジトリの決まりとぶつかる。どちらを直すかの答え [0214-allow-git-restore SE](#local_2ee82d02-e61d-4eeb-bc5d-7c1cd066fc35)
+- 利用者待ち: 止める操作を「作業用の worktree の外に及ぶもの」に絞り、進めてよいかの答え [0214-allow-git-restore SE](#local_2ee82d02-e61d-4eeb-bc5d-7c1cd066fc35)
 - [x] 1. やり方を決める(完了条件: 通す範囲と「なぜ」を利用者が決める)
 - [ ] 2. Claude が途中の変更を捨てても、フックで止まらない(依存: 1)(完了条件: R1-1・R2-1・R2-2 に合う)
 - [ ] 3. この PC の設定でも止まらない(依存: 2)(完了条件: R3-1 に合う)
@@ -39,6 +39,11 @@ PC: Reo-Desktop
 - 決定者: 利用者
 - なぜ: R1 と同じ。残すと、この PC では止まり続ける。
 - 受け入れ条件 R3-1: reo-config のインストールの後、`~/.claude/settings.json` の `permissions` に `git restore`・`git reset --hard`・`git checkout` の規則が無く、`git clean`・`git stash drop`・`git stash clear` の規則は残っている。
+
+### 決まっていない問い
+
+- 止める操作の基準を「作業用の worktree の外に及ぶもの」にするか。利用者がこの基準の案を見せた。この基準なら、worktree の中の `git clean` も通し、元のフォルダの `git clean` は止めたままにする。
+- リポジトリの CLAUDE.md の「全体の CLAUDE.md の安全の原則には、deny とフックに届く前に安全な行動を選ばせる文だけを置く」を、守らなくてよいものを示す文も置けるように直すか。
 
 ## 設計
 
