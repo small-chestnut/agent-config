@@ -1,6 +1,6 @@
 # 0216-3 圧縮の直後にフックが渡す規則は、動いているフックの版でなく、インストールされている最新の版から読む
 
-状態: 提案
+状態: 採用
 日付: 2027-01-01
 対象: latest_plugin.py・reinject_team_skills_after_compact.py・load_global_rules.py・load_admin_repo_rules.py
 決定者: 利用者
